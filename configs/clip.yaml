@@ -1,0 +1,14 @@
+# Used by `python -m fer.clip_eval`. CLIP is evaluated zero-shot and as a linear probe on frozen features.
+clip_model: ViT-B-32
+clip_pretrained: openai
+fer2013_csv: data/fer2013.csv
+ferplus_csv: data/fer2013new.csv
+cache_path: data/ferplus_majority.npz
+label_policy: majority
+features_dir: data/clip_features
+fractions: [0.01, 0.05, 0.1, 0.25, 1.0]
+seeds: [0, 1, 2]
+probe_C: [0.01, 0.1, 1.0, 10.0]   # inverse L2 strength, chosen on the val split
+batch_size: 256
+device: null
+out_dir: runs

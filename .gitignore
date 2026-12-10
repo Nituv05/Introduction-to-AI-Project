@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Data: never commit datasets or face images (license + privacy)
+data/*
+!data/README.md
+webcam_set/
+
+# Training outputs: checkpoints are large; keep only small CSV/figures in results/
+runs/
+checkpoints/
+*.pt
+*.pth
+*.ckpt
+*.npz
+wandb/
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/
+
+# LaTeX build artefacts
+report/**/*.aux
+report/**/*.log
+report/**/*.out
+report/**/*.synctex.gz
+report/**/*.bbl
+report/**/*.blg

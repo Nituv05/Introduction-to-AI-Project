@@ -1,0 +1,7 @@
+# Scratch baseline: no pretraining, so a larger learning rate and dropout.
+model: vgg_cnn
+pretrained: false
+lr: 1.0e-3
+drop_rate: 0.3
+epochs: 40
+patience: 10

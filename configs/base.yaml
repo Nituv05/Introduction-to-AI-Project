@@ -1,0 +1,33 @@
+# Shared protocol for every trained model (RQ1/RQ2). Model files override only what differs.
+model: resnet18
+pretrained: true
+num_classes: 8
+img_size: null          # null -> the model's default (see fer/models/factory.py)
+
+# Data
+fer2013_csv: data/fer2013.csv
+ferplus_csv: data/fer2013new.csv
+cache_path: data/ferplus_majority.npz
+label_policy: majority  # official FERPlus rule; "plurality" keeps more, harder images
+train_fraction: 1.0     # RQ2 uses 0.01 0.05 0.1 0.25 1.0
+seed: 0
+
+# Optimisation
+epochs: 30
+min_steps: 1500         # small fractions still get enough updates
+batch_size: 128
+lr: 3.0e-4
+weight_decay: 0.05
+warmup_frac: 0.05
+label_smoothing: 0.1
+drop_rate: 0.1
+amp: true
+patience: 8             # evaluations without val improvement before stopping
+select_metric: accuracy # accuracy | macro_f1 (on the val split)
+
+# System
+num_workers: 2
+device: null            # null -> cuda, then mps, then cpu
+out_dir: runs
+keep_checkpoint: true
+tag: null

@@ -1,0 +1,2 @@
+model: resnet18
+lr: 3.0e-4

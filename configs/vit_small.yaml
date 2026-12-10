@@ -1,0 +1,6 @@
+# 224px input: the slowest model (~3x ResNet-18 per epoch on a T4).
+model: vit_small
+lr: 5.0e-5
+batch_size: 64
+epochs: 20
+patience: 6
