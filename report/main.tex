@@ -51,7 +51,29 @@ Our contributions are: (1) a reproducible protocol with three seeds per configur
 
 \section{Method}
 \subsection{Data}
-We use FER2013 images with FERPlus labels and the official split (Training / PublicTest / PrivateTest as train / validation / test). Following the FERPlus majority rule, single votes are treated as outliers and an image keeps the emotion with strictly more than half of the remaining votes; images whose winner is \emph{unknown} or \emph{not a face} are removed. This leaves \todo{N\textsubscript{train} / N\textsubscript{val} / N\textsubscript{test}} images in eight classes. We retain each image's eight emotion vote counts for RQ3.
+We use FER2013 images with FERPlus labels and the official split (Training / PublicTest / PrivateTest as train / validation / test). Following the FERPlus majority rule, single votes are treated as outliers and an image keeps the emotion with strictly more than half of the remaining votes; images whose winner is \emph{unknown} or \emph{not a face} are removed. This keeps 31{,}412 of the 35{,}887 images: 25{,}060 for training, 3{,}199 for validation and 3{,}153 for testing (Table~\ref{tab:data}). The classes are highly imbalanced: neutral and happiness make up 64\% of the training set, while disgust and contempt have only 119 training images each, which is why we report macro-F1 next to accuracy. Annotators are far from unanimous: on the test set the winning emotion receives on average 82\% of the votes. We retain each image's eight emotion vote counts for RQ3.
+
+\begin{table}[t]
+\centering\small
+\caption{FERPlus images per class after the majority rule.}
+\label{tab:data}
+\begin{tabular}{lrrr}
+\toprule
+Class & Train & Val & Test \\
+\midrule
+Neutral & 8{,}740 & 1{,}182 & 1{,}090 \\
+Happiness & 7{,}287 & 865 & 893 \\
+Surprise & 3{,}149 & 415 & 396 \\
+Sadness & 3{,}014 & 351 & 384 \\
+Anger & 2{,}100 & 287 & 273 \\
+Disgust & 119 & 24 & 18 \\
+Fear & 532 & 62 & 83 \\
+Contempt & 119 & 13 & 16 \\
+\midrule
+Total & 25{,}060 & 3{,}199 & 3{,}153 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{Models}
 \begin{itemize}
