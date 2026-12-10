@@ -20,7 +20,7 @@
 
 \title{From Scratch to Foundation Models: A Systematic Study of Facial Emotion Recognition}
 
-\author{\IEEEauthorblockN{\todo{Team leader}, Le Xuan Nhat Khoi, Nguyen Vu, Doan Phuong Khang}
+\author{\IEEEauthorblockN{Vu Thuong Tin, Le Xuan Nhat Khoi, Nguyen Vu, Doan Phuong Khang}
 \IEEEauthorblockA{Introduction to Artificial Intelligence \\ \todo{University}, \todo{Semester}}}
 
 \maketitle
@@ -40,7 +40,7 @@ We therefore treat FER as a \emph{controlled comparison} rather than a leaderboa
   \item \textbf{RQ4} Which facial regions (eyes, brows, nose, mouth) carry the evidence for each emotion, and is this consistent with the Facial Action Coding System (FACS)~\cite{ekman1978facs}?
   \item \textbf{RQ5} How well do models trained on FERPlus generalise to other datasets and to live webcam images?
 \end{itemize}
-Our contributions are: (1) a reproducible protocol with three seeds per configuration and significance tests; (2) a data-efficiency analysis with nested, class-stratified subsets; (3) a quantitative comparison between model confusions and human vote distributions; (4) a landmark-based measure of where models look; and (5) an open-source real-time demo that exposes these behaviours live.
+Our contributions are: (1) a reproducible protocol with repeated seeds and significance tests; (2) a data-efficiency analysis with nested, class-stratified subsets; (3) a quantitative comparison between model confusions and human vote distributions; (4) a landmark-based measure of where models look; and (5) an open-source real-time demo that exposes these behaviours live.
 
 \section{Related Work}
 \textbf{Datasets.} FER2013~\cite{goodfellow2013fer} contains 35{,}887 grayscale $48\times48$ faces collected by web search with seven labels. FERPlus~\cite{barsoum2016ferplus} re-annotated every image by ten crowd workers, adding \emph{contempt}, \emph{unknown} and \emph{not a face}, and showed that training on the vote distribution beats training on the noisy original labels. RAF-DB~\cite{li2017rafdb} and AffectNet~\cite{mollahosseini2019affectnet} provide larger in-the-wild collections, while JAFFE~\cite{lyons1998jaffe} contains posed expressions recorded in a lab. Li and Deng~\cite{li2022survey} survey deep FER methods.
@@ -85,7 +85,7 @@ Total & 25{,}060 & 3{,}199 & 3{,}153 \\
 Pretrained backbones receive the grayscale face replicated to three channels and the normalisation statistics of their pretraining. All weights come from \texttt{timm}~\cite{wightman2019timm} and OpenCLIP.
 
 \subsection{Training protocol}
-Every trained model uses the same recipe: AdamW~\cite{loshchilov2019adamw} with weight decay $0.05$, 5\% linear warm-up then cosine decay, label smoothing $0.1$, batch size $128$ (smaller for ViT/ConvNeXt), mixed precision, and identical augmentation (random resized crop with scale $0.8$--$1$, horizontal flip, $\pm10^\circ$ rotation). Only the learning rate is set per family (scratch $10^{-3}$, ResNet $3\cdot10^{-4}$, ConvNeXt $10^{-4}$, ViT $5\cdot10^{-5}$). The checkpoint with the best validation accuracy is evaluated once on the test split. Each configuration is run with three seeds.
+Every trained model uses the same recipe: AdamW~\cite{loshchilov2019adamw} with weight decay $0.05$, 5\% linear warm-up then cosine decay, label smoothing $0.1$, batch size $128$ (smaller for ViT/ConvNeXt), mixed precision, and identical augmentation (random resized crop with scale $0.8$--$1$, horizontal flip, $\pm10^\circ$ rotation). Only the learning rate is set per family (scratch $10^{-3}$, ResNet $3\cdot10^{-4}$, ConvNeXt $10^{-4}$, ViT $5\cdot10^{-5}$). The checkpoint with the best validation accuracy is evaluated once on the test split. The scratch CNN and ResNet-18 are run with three seeds in every configuration; because of our compute budget, ConvNeXt-Tiny and ViT-S/16 are run with one seed, so their results carry no standard deviation.
 
 \subsection{Data-efficiency protocol (RQ2)}
 For fractions $f\in\{1,5,10,25,100\}\%$ we draw class-stratified subsets of the training set. For a given seed the subsets are \emph{nested} ($1\%\subset5\%\subset\dots$), so differences between fractions are not caused by which images were drawn. Because small subsets give few updates per epoch, every run performs at least 1{,}500 optimisation steps.
@@ -97,7 +97,7 @@ For every test image with label $i$ we normalise its emotion votes to a distribu
 We compute Grad-CAM~\cite{selvaraju2017gradcam} for the true class on up to 150 test images per class, using the last convolutional stage (CNNs) or the last block's token map (ViT). Eye, brow, nose and mouth regions are the convex hulls of MediaPipe Face Mesh landmarks~\cite{kartynnik2019facemesh} detected on an upscaled copy of each face; as a robustness check we repeat the analysis with fixed regions on the roughly aligned crops. For each region we report the \emph{heat density}, the share of Grad-CAM mass divided by the share of image area, so that $1$ means no preference and values above $1$ mean the region is used more than its size implies.
 
 \subsection{Generalisation (RQ5) and statistics}
-Models trained on FERPlus are evaluated without fine-tuning on \todo{RAF-DB test / JAFFE} and on a webcam set of \todo{N} images recorded by the team with consent, captured and preprocessed by exactly the same pipeline as the demo. Because these sets lack \emph{contempt}, we report accuracy and macro-F1 over the classes present. We report mean $\pm$ standard deviation over seeds, and compare the best model with each other model with McNemar's test~\cite{dietterich1998tests} and a paired bootstrap confidence interval~\cite{efron1993bootstrap} on the test set.
+Models trained on FERPlus are evaluated without fine-tuning on a webcam set of \todo{N} images recorded by the team with consent, captured and preprocessed by exactly the same pipeline as the demo\todo{, and on JAFFE~\cite{lyons1998jaffe} if obtained in time}. Because these sets lack \emph{contempt}, we report accuracy and macro-F1 over the classes present. We report mean $\pm$ standard deviation over seeds, and compare the best model with each other model with McNemar's test~\cite{dietterich1998tests} and a paired bootstrap confidence interval~\cite{efron1993bootstrap} on the test set.
 
 \section{Results}
 \subsection{RQ1: Model families under one protocol}
@@ -164,7 +164,7 @@ Our study has several limitations. FERPlus images are small, web-scraped and mos
 \todo{Three to four sentences: answers to RQ1--RQ5 in one line each, and one direction for future work (e.g.\ training on vote distributions, video, fairness audit).}
 
 \section*{Team Contributions}
-\todo{Team leader}: coordination, external datasets, webcam set and real-time demo. Le Xuan Nhat Khoi: training on Kaggle, CLIP baselines, Grad-CAM analysis (RQ1, RQ2, RQ4). Nguyen Vu: training on Kaggle, aggregation and statistical analysis (RQ3, RQ5). Doan Phuong Khang: report and slides. All members reviewed the report.
+Vu Thuong Tin: coordination, external datasets, webcam set and real-time demo. Le Xuan Nhat Khoi: training on Kaggle, CLIP baselines, Grad-CAM analysis (RQ1, RQ2, RQ4). Nguyen Vu: training on Kaggle, aggregation and statistical analysis (RQ3, RQ5). Doan Phuong Khang: report and slides. All members reviewed the report.
 
 \bibliographystyle{IEEEtran}
 \bibliography{refs}

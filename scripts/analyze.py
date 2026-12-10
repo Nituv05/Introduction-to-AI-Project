@@ -69,7 +69,10 @@ def save(fig, out: Path, name: str) -> None:
 
 
 def pm(mean: float, std: float, scale: float = 100) -> str:
-    return f"{mean * scale:.1f} $\\pm$ {0 if np.isnan(std) else std * scale:.1f}"
+    """mean +- std; a single seed has no std, so print the mean alone (seed count is in its own column)."""
+    if np.isnan(std):
+        return f"{mean * scale:.1f}"
+    return f"{mean * scale:.1f} $\\pm$ {std * scale:.1f}"
 
 
 def write_latex(df: pd.DataFrame, path: Path, caption: str, label: str) -> None:

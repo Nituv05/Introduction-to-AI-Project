@@ -45,7 +45,7 @@ and resumes if interrupted. Locally the same commands are:
 
 ```bash
 python -m fer.train --config configs/resnet18.yaml --set seed=0          # one run
-python scripts/run_grid.py --worker 0 --n-workers 5                      # a shard of RQ1+RQ2 (36 runs total)
+python scripts/run_grid.py --quick --worker 0 --n-workers 4              # a shard of RQ1+RQ2 (32 runs; 36 without --quick)
 python -m fer.clip_eval --config configs/clip.yaml                       # CLIP zero-shot + probes (RQ1/RQ2)
 python -m fer.explain --run runs/resnet18_frac1_seed0 --regions landmarks  # Grad-CAM regions (RQ4)
 python -m fer.evaluate --runs runs/*_frac1_seed* \
@@ -91,7 +91,7 @@ scripts/            data download, grid runner, external-set preparation, analys
 notebooks/          Kaggle training notebook
 demo/app.py         webcam demo
 report/             paper (LaTeX), slides, generated tables
-docs/PLAN.md        3-week plan and team roles
+docs/PLAN.md        plan and scope; docs/TASKS.md: per-member tasks
 ```
 
 ## Limitations and ethics
