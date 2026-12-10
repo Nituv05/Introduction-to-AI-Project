@@ -1,6 +1,7 @@
 # Kế hoạch 3 tuần và phân vai
 
 Đề tài: **From Scratch to Foundation Models: A Systematic Study of Facial Emotion Recognition**.
+**Giao việc cụ thể từng người, hạn chót và mốc kiểm tra: xem [`docs/TASKS.md`](TASKS.md).**
 Chi tiết câu hỏi nghiên cứu xem `README.md`. Các lệnh chạy cụ thể nằm trong README và `notebooks/kaggle_train.ipynb`.
 
 ## Việc cần làm NGAY ngày 1
