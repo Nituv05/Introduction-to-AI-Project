@@ -13,14 +13,14 @@
 \usepackage{cite}
 
 \newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
-\newcommand{\tablefile}[1]{\IfFileExists{tables/#1.tex}{\input{tables/#1.tex}}{\todo{run scripts/analyze.py to create tables/#1.tex}}}
-\newcommand{\figfile}[2]{\IfFileExists{../results/figures/#1.pdf}{\includegraphics[width=#2]{../results/figures/#1.pdf}}{\fbox{\parbox{0.9\linewidth}{\centering\todo{figure #1}}}}}
+\newcommand{\tablefile}[1]{\IfFileExists{tables/#1.tex}{\input{tables/#1.tex}}{\todo{run scripts/analyze.py to create tables/\detokenize{#1}.tex}}}
+\newcommand{\figfile}[2]{\IfFileExists{../results/figures/#1.pdf}{\includegraphics[width=#2]{../results/figures/#1.pdf}}{\fbox{\parbox{0.9\linewidth}{\centering\todo{figure \detokenize{#1}}}}}}
 
 \begin{document}
 
-\title{From Scratch to Foundation Models: A Systematic Study of\\Facial Emotion Recognition}
+\title{From Scratch to Foundation Models: A Systematic Study of Facial Emotion Recognition}
 
-\author{\IEEEauthorblockN{\todo{Member 1}, \todo{Member 2}, \todo{Member 3}, \todo{Member 4}, \todo{Member 5}}
+\author{\IEEEauthorblockN{\todo{Team leader}, Le Xuan Nhat Khoi, Nguyen Vu, Doan Phuong Khang}
 \IEEEauthorblockA{Introduction to Artificial Intelligence \\ \todo{University}, \todo{Semester}}}
 
 \maketitle
@@ -164,7 +164,7 @@ Our study has several limitations. FERPlus images are small, web-scraped and mos
 \todo{Three to four sentences: answers to RQ1--RQ5 in one line each, and one direction for future work (e.g.\ training on vote distributions, video, fairness audit).}
 
 \section*{Team Contributions}
-\todo{Member: data pipeline and RQ5. Member: training infrastructure. Member: CLIP and statistics, RQ3. Member: Grad-CAM, RQ4. Member: demo and presentation. All members wrote the report.}
+\todo{Team leader}: coordination, external datasets, webcam set and real-time demo. Le Xuan Nhat Khoi: training on Kaggle, CLIP baselines, Grad-CAM analysis (RQ1, RQ2, RQ4). Nguyen Vu: training on Kaggle, aggregation and statistical analysis (RQ3, RQ5). Doan Phuong Khang: report and slides. All members reviewed the report.
 
 \bibliographystyle{IEEEtran}
 \bibliography{refs}
