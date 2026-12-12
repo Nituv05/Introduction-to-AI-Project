@@ -18,18 +18,30 @@ Grid đầu dùng công thức riêng cho từng model (số epoch, learning rat
 
 ### Chạy trên máy GPU riêng (Khang)
 
+Cần: máy Linux có GPU NVIDIA, Python ≥ 3.10, và **một trong hai**: token Kaggle tại `~/.kaggle/kaggle.json` (Kaggle → Settings → API → Create New Token) hoặc sẵn file `fer2013.csv`.
+
+**Bắt đầu** (một lệnh, tự làm hết: kiểm tra GPU, tải code, cài môi trường, tải và kiểm tra dữ liệu, rồi train chạy nền):
+
 ```bash
-git clone https://github.com/Nituv05/Introduction-to-AI-Project.git && cd Introduction-to-AI-Project
-python -m venv .venv && source .venv/bin/activate
-pip install -e . timm kaggle      # torch bản CUDA phải có sẵn hoặc cài theo pytorch.org
-# Dữ liệu: đặt kaggle.json vào ~/.kaggle/, hoặc chép fer2013.csv vào data/ (script tự tải nhãn FERPlus)
-MAX_GPU_GB=10 nohup bash scripts/run_fair_gpu.sh > fair.out 2>&1 &
-tail -f fair.out                  # theo dõi; tắt terminal vẫn chạy
+curl -fsSL https://raw.githubusercontent.com/Nituv05/Introduction-to-AI-Project/main/scripts/train_fair_oneclick.sh -o train_fair.sh
+bash train_fair.sh
+# nếu không có token Kaggle:  FER2013_CSV=/đường/dẫn/fer2013.csv bash train_fair.sh
+# nếu máy có nhiều GPU, chọn card:  GPU=1 bash train_fair.sh
 ```
 
-- Script chạy lần lượt A → B → C, giới hạn mỗi run tối đa 10GB GPU (`MAX_GPU_GB`) để không chiếm phần của người khác, cuối cùng tạo `runs_fair.zip`.
-- Mỗi run in `peak_gpu=...GB`. ViT-S (lớn nhất) dự kiến dùng khoảng 5–7GB. **Không đổi batch size** để giữ công bằng; nếu bị lỗi out of memory thì báo nhóm.
-- Bị ngắt giữa chừng thì chạy lại đúng lệnh trên: run nào xong rồi sẽ được bỏ qua.
+Khi thấy dòng `Training started` là có thể tắt terminal hoặc SSH, train vẫn chạy. Mất khoảng 4–5 tiếng.
+
+**Theo dõi** (chạy trong cùng thư mục với lệnh trên):
+
+| Lệnh | Làm gì |
+|---|---|
+| `bash Introduction-to-AI-Project/scripts/train_fair_oneclick.sh status` | Tiến độ `Runs done: x / 48`, learning rate đã chọn, bộ nhớ GPU |
+| `bash Introduction-to-AI-Project/scripts/train_fair_oneclick.sh log` | Xem log trực tiếp (Ctrl+C chỉ thoát xem, không dừng train) |
+| `bash Introduction-to-AI-Project/scripts/train_fair_oneclick.sh stop` | Dừng train |
+
+- **Xong** khi `status` báo `FINISHED`: upload file `Introduction-to-AI-Project/runs_fair.zip` lên Drive nhóm.
+- **Bị ngắt** (máy khởi động lại, đã `stop`...): chạy lại `bash train_fair.sh`, run nào xong rồi được giữ và bỏ qua.
+- Mỗi run giới hạn tối đa **10GB** GPU (đổi bằng `MAX_GPU_GB=...`). **Không đổi batch size** để giữ công bằng. Nếu bị lỗi out of memory, gặp `ERROR`, hoặc `Runs done` đứng yên quá 1 tiếng thì gửi kết quả `status` vào nhóm.
 
 Gom kết quả (Vũ): giải nén `runs_fair.zip` (hoặc cả 3 zip Kaggle) vào thư mục gốc, tạo ra `runs_fair/`, rồi chạy
 `python scripts/run_fair.py --assemble runs_paper --main-runs runs` và `python scripts/analyze.py --runs runs_paper`.
