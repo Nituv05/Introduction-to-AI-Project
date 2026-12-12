@@ -1,0 +1,36 @@
+# FAIR protocol (RQ1): every model gets the *same* training budget and recipe.
+# The only per-model choice is the learning rate, picked from the same grid on the
+# validation split (scripts/run_fair.py). The test split is never used for selection.
+model: resnet18
+pretrained: true
+num_classes: 8
+img_size: null          # set per model below
+
+# Data (same as configs/base.yaml)
+fer2013_csv: data/fer2013.csv
+ferplus_csv: data/fer2013new.csv
+cache_path: data/ferplus_majority.npz
+label_policy: majority
+train_fraction: 1.0
+seed: 0
+
+# Identical for every model
+epochs: 30              # same maximum budget
+min_steps: 1500         # only matters for the small RQ2 subsets (full data has ~12k steps)
+batch_size: 64          # largest batch that fits ViT-S at 224px on a T4, used for all
+lr: 3.0e-4              # overridden by the sweep
+lr_grid: [3.0e-5, 1.0e-4, 3.0e-4, 1.0e-3]   # same half-decade grid for every model
+weight_decay: 0.05
+warmup_frac: 0.05
+label_smoothing: 0.1
+drop_rate: 0.1          # same dropout for every model (scratch CNN used 0.3 before)
+amp: true
+patience: 8             # same early-stopping rule
+select_metric: accuracy
+
+# System
+num_workers: 4
+device: null
+out_dir: runs_fair
+keep_checkpoint: true
+tag: null

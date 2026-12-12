@@ -107,29 +107,41 @@ def rq1(runs: pd.DataFrame, out: Path, tex: Path) -> None:
     })
     write_latex(table, tex / "rq1.tex", "FERPlus test results with the full training set (mean $\\pm$ std over seeds).", "tab:rq1")
 
-    # Significance: best model vs every other one, on seed 0 predictions.
-    seed0 = test[test.seed == 0].set_index("model")
-    if len(seed0) < 2:
-        return
+    # Significance: best model vs every other one, on *every pair of seeds*. Comparing seed 0
+    # only would let one lucky or unlucky seed decide the verdict.
     best = g.acc_mean.idxmax()
-    ref = load_predictions(seed0.loc[best, "run_dir"])
+    preds = {m: [load_predictions(d) for d in test[test.model == m].sort_values("seed").run_dir] for m in g.index}
     rows = []
-    for m in ordered(seed0.index):
+    for m in ordered(g.index):
         if m == best:
             continue
-        other = load_predictions(seed0.loc[m, "run_dir"])
-        assert np.array_equal(ref["positions"], other["positions"]), "runs must share the same test set"
-        y, a, b = ref["labels"], ref["probs"].argmax(1), other["probs"].argmax(1)
-        mc, bs = mcnemar(y, a, b), paired_bootstrap(y, a, b, n_boot=2000)
-        rows.append({"model_a": best, "model_b": m, "delta_acc": bs["delta"], "ci_low": bs["ci_low"],
-                     "ci_high": bs["ci_high"], "bootstrap_p": bs["p_value"], "mcnemar_p": mc["p_value"]})
+        for ref in preds[best]:
+            for other in preds[m]:
+                assert np.array_equal(ref["positions"], other["positions"]), "runs must share the same test set"
+                y, a, b = ref["labels"], ref["probs"].argmax(1), other["probs"].argmax(1)
+                mc, bs = mcnemar(y, a, b), paired_bootstrap(y, a, b, n_boot=1000)
+                rows.append({"model_a": best, "model_b": m, "delta_acc": bs["delta"], "ci_low": bs["ci_low"],
+                             "ci_high": bs["ci_high"], "bootstrap_p": bs["p_value"], "mcnemar_p": mc["p_value"]})
     sig = pd.DataFrame(rows)
     sig.to_csv(out / "tables" / "rq1_significance.csv", index=False)
+    summary = sig.groupby("model_b", sort=False).agg(
+        delta_mean=("delta_acc", "mean"), delta_min=("delta_acc", "min"), delta_max=("delta_acc", "max"),
+        p_min=("mcnemar_p", "min"), p_max=("mcnemar_p", "max"),
+        n_sig=("mcnemar_p", lambda p: int((p < 0.05).sum())), n_pairs=("mcnemar_p", "size")).reset_index()
+    summary.to_csv(out / "tables" / "rq1_significance_summary.csv", index=False)
+
+    def p_range(lo: float, hi: float) -> str:
+        return f"{lo:.2g}" if np.isclose(lo, hi) else f"{lo:.2g}--{hi:.2g}"
+
     write_latex(pd.DataFrame({
-        "Comparison": [f"{LABELS[r.model_a]} vs {LABELS[r.model_b]}" for r in sig.itertuples()],
-        "$\\Delta$Acc (pp)": [f"{r.delta_acc * 100:+.1f} [{r.ci_low * 100:+.1f}, {r.ci_high * 100:+.1f}]" for r in sig.itertuples()],
-        "McNemar $p$": [f"{p:.2g}" for p in sig.mcnemar_p],
-    }), tex / "rq1_significance.tex", "Best model vs. the others (seed 0): accuracy difference with 95\\% bootstrap CI and McNemar's test.", "tab:rq1sig")
+        "Comparison": [f"{LABELS[best]} vs {LABELS[r.model_b]}" for r in summary.itertuples()],
+        "$\\Delta$Acc (pp)": [f"{r.delta_mean * 100:+.1f}" + ("" if r.n_pairs == 1 else f" [{r.delta_min * 100:+.1f}, {r.delta_max * 100:+.1f}]")
+                              for r in summary.itertuples()],
+        "McNemar $p$": [p_range(r.p_min, r.p_max) for r in summary.itertuples()],
+        "Sig.\\ pairs": [f"{r.n_sig}/{r.n_pairs}" for r in summary.itertuples()],
+    }), tex / "rq1_significance.tex",
+        f"{LABELS[best]} vs.\\ the other models over all pairs of seeds: mean accuracy difference [min, max], "
+        "McNemar $p$-value range, and number of seed pairs with $p<0.05$.", "tab:rq1sig")
 
 
 # ---------------------------------------------------------------- RQ2
@@ -274,7 +286,8 @@ def rq4(rq4_dir: Path, out: Path, tex: Path) -> None:
     save(fig, out / "figures", "rq4_region_density")
 
     # Mean CAM per emotion, one row per model.
-    cams = sorted(rq4_dir.glob(f"*_frac1_seed0_{kind}_mean_cams.npz"))
+    cams = sorted(rq4_dir.glob(f"*_frac1_seed0_{kind}_mean_cams.npz"),
+                  key=lambda f: MODELS.index(f.name.split("_frac1_")[0]) if f.name.split("_frac1_")[0] in MODELS else 99)
     if cams:
         fig, axes = plt.subplots(len(cams), len(CLASSES), figsize=(7.0, 1.0 * len(cams) + 0.3), squeeze=False)
         for row, f in enumerate(cams):
@@ -322,6 +335,11 @@ def main() -> None:
     (args.out / "tables").mkdir(parents=True, exist_ok=True)
 
     runs = load_runs(args.runs)
+    if not runs.empty:
+        # A linear probe on the full training set has no randomness (the seed only picks
+        # subsets), so its three "seeds" are identical copies: keep one, or std would read 0.
+        dup = (runs.model == "clip_linear") & (runs.fraction == 1.0) & (runs.seed != 0)
+        runs = runs[~dup]
     print(f"{runs.run.nunique() if not runs.empty else 0} runs found in {args.runs}")
     data = None
     if Path(args.cache).exists() or Path(args.fer2013_csv).exists():

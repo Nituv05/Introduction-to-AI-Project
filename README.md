@@ -54,6 +54,20 @@ python -m fer.clip_eval --external rafdb=data/external/rafdb webcam=webcam_set
 python scripts/analyze.py                                                # all tables + figures
 ```
 
+**Fair protocol (the runs the report uses).** The first grid (`configs/*.yaml`) used a
+hand-picked recipe per model and is kept as a pilot. The reported models are retrained
+with one shared recipe (`configs/fair/base.yaml`); only the learning rate differs, chosen
+from the same grid on validation accuracy, then 3 seeds at the chosen value
+(`notebooks/kaggle_fair.ipynb`, sessions A/B/C):
+
+```bash
+python scripts/run_fair.py --models vgg_cnn resnet18 --rq2                # session A (+ RQ2 subsets)
+python scripts/run_fair.py --models convnext_tiny                         # session B
+python scripts/run_fair.py --models vit_small                             # session C
+python scripts/run_fair.py --assemble runs_paper --main-runs runs         # fair runs + CLIP
+python scripts/analyze.py --runs runs_paper
+```
+
 Every run writes `runs/<model>_frac<f>_seed<s>/` with `metrics.json`,
 `meta.json`, `history.csv` and per-split `predictions_*.npz`, so every number in
 the report can be recomputed from saved predictions.

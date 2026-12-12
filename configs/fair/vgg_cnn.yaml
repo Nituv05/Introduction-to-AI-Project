@@ -1,0 +1,4 @@
+# Native input size of the scratch architecture (FER2013 images are 48x48).
+model: vgg_cnn
+pretrained: false
+img_size: 48

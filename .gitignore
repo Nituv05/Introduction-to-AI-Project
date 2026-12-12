@@ -13,6 +13,8 @@ webcam_set/
 
 # Training outputs: checkpoints are large; keep only small CSV/figures in results/
 runs/
+runs_fair/
+runs_paper/
 checkpoints/
 *.pt
 *.pth

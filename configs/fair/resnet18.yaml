@@ -1,0 +1,3 @@
+# Same resolution as ConvNeXt-T so the two ImageNet CNNs see identical inputs.
+model: resnet18
+img_size: 128

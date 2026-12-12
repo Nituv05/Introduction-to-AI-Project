@@ -1,0 +1,3 @@
+# ViT-S/16 keeps its pretraining resolution (14x14 patches).
+model: vit_small
+img_size: 224
