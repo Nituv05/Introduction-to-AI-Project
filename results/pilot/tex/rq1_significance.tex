@@ -1,0 +1,16 @@
+\begin{table}[t]
+\centering\small
+\caption{ViT-S/16 vs.\ the other models over all pairs of seeds: mean accuracy difference [min, max], McNemar $p$-value range, and number of seed pairs with $p<0.05$.}
+\label{tab:rq1sig}
+\begin{tabular}{lccc}
+\toprule
+Comparison & $\Delta$Acc (pp) & McNemar $p$ & Sig.\ pairs \\
+\midrule
+ViT-S/16 vs CNN (scratch) & +0.5 [+0.1, +1.4] & 0.013--0.95 & 1/3 \\
+ViT-S/16 vs ResNet-18 & +1.7 [+1.4, +2.3] & 6.2e-05--0.015 & 3/3 \\
+ViT-S/16 vs ConvNeXt-T & +0.2 & 0.71 & 0/1 \\
+ViT-S/16 vs CLIP probe & +3.6 & 9.7e-09 & 1/1 \\
+ViT-S/16 vs CLIP zero-shot & +44.7 & 1.3e-272 & 1/1 \\
+\bottomrule
+\end{tabular}
+\end{table}

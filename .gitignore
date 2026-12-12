@@ -36,3 +36,6 @@ report/**/*.out
 report/**/*.synctex.gz
 report/**/*.bbl
 report/**/*.blg
+
+# Error galleries show FER2013 faces: share them through the team Drive, not the public repo
+*_gallery.png

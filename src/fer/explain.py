@@ -69,14 +69,25 @@ class GradCAM:
         self._handle.remove()
 
 
-def gradcam_for(model_name: str, model: torch.nn.Module) -> GradCAM:
-    """Pick the last spatial feature layer of each architecture."""
+def gradcam_for(model_name: str, model: torch.nn.Module, layer: str = "mid") -> GradCAM:
+    """Pick the Grad-CAM layer of each architecture.
+
+    ``layer="last"`` is the classic choice (last spatial layer), but for the CNNs it is only
+    6x6 (scratch CNN) or 4x4 (ResNet-18, ConvNeXt-T) on FER-sized faces: too coarse to tell
+    the eyes from the nose. ``layer="mid"`` (default) takes the stage before, giving
+    12x12 / 7-8x7-8 maps, closer to ViT-S/16's 14x14 token grid, so region statistics are
+    comparable across models.
+    """
+    if layer not in ("mid", "last"):
+        raise ValueError(f"layer must be 'mid' or 'last', not {layer!r}")
+    last = layer == "last"
     if model_name == "vgg_cnn":
-        return GradCAM(model, model.features[-2])  # last ReLU before the final pool
+        # features[-2]: last ReLU before the final pool (6x6); features[19]: end of block 3 (12x12)
+        return GradCAM(model, model.features[-2] if last else model.features[19])
     if model_name == "resnet18":
-        return GradCAM(model, model.layer4[-1])
+        return GradCAM(model, model.layer4[-1] if last else model.layer3[-1])
     if model_name == "convnext_tiny":
-        return GradCAM(model, model.stages[-1])
+        return GradCAM(model, model.stages[-1] if last else model.stages[-2])
     if model_name == "vit_small":
         n_prefix = getattr(model, "num_prefix_tokens", 1)
 
@@ -214,12 +225,14 @@ def main() -> None:
     parser.add_argument("--batch-size", type=int, default=64)
     parser.add_argument("--out-dir", default="results/rq4")
     parser.add_argument("--device", default=None)
+    parser.add_argument("--layer", choices=["mid", "last"], default="mid",
+                        help="CNN layer for Grad-CAM: mid (finer maps, default) or last (classic, coarse)")
     args = parser.parse_args()
 
     device = pick_device(args.device)
     run = Path(args.run)
     model, spec, cfg = load_checkpoint(run / "best.pt", device)
-    cam_fn = gradcam_for(cfg["model"], model)
+    cam_fn = gradcam_for(cfg["model"], model, args.layer)
     tf = build_transforms(spec.img_size, spec.in_chans, spec.mean, spec.std, train=False)
     data = load_ferplus(cfg["fer2013_csv"], cfg["ferplus_csv"], cfg["label_policy"], cfg.get("cache_path"))
 
@@ -252,7 +265,7 @@ def main() -> None:
 
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    name = f"{run.name}_{args.regions}"
+    name = f"{run.name}_{args.regions}" + ("_lastlayer" if args.layer == "last" else "")
     df = pd.DataFrame(rows)
     df.to_csv(out_dir / f"{name}.csv", index=False)
     np.savez_compressed(out_dir / f"{name}_mean_cams.npz",

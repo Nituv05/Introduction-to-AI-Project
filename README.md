@@ -47,7 +47,8 @@ and resumes if interrupted. Locally the same commands are:
 python -m fer.train --config configs/resnet18.yaml --set seed=0          # one run
 python scripts/run_grid.py --quick --worker 0 --n-workers 4              # a shard of RQ1+RQ2 (32 runs; 36 without --quick)
 python -m fer.clip_eval --config configs/clip.yaml                       # CLIP zero-shot + probes (RQ1/RQ2)
-python -m fer.explain --run runs/resnet18_frac1_seed0 --regions landmarks  # Grad-CAM regions (RQ4)
+python -m fer.explain --run runs/resnet18_frac1_seed0 --regions landmarks  # Grad-CAM regions (RQ4; --layer last for the coarse last layer)
+python scripts/error_gallery.py --runs runs/vit_small_frac1_seed0 runs/vgg_cnn_frac1_seed0  # error analysis
 python -m fer.evaluate --runs runs/*_frac1_seed* \
     --external rafdb=data/external/rafdb webcam=webcam_set              # RQ5
 python -m fer.clip_eval --external rafdb=data/external/rafdb webcam=webcam_set

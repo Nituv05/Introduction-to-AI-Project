@@ -2,10 +2,39 @@
 
 | Thành viên | Task |
 |---|---|
-| **Vũ Thường Tín** (trưởng nhóm) | Điều phối nhóm; tạo thư mục Drive chung; chụp webcam set bằng `demo/app.py` (có form đồng ý); tải JAFFE nếu được; chạy demo với model tốt nhất; quay video demo dự phòng; duyệt report; trình bày mở đầu + demo |
-| **Lê Xuân Nhật Khôi** | Chạy notebook Kaggle `WORKER = 0` và `WORKER = 2` (phần 0 có CLIP + Grad-CAM); upload zip kết quả lên Drive; kiểm tra hình Grad-CAM (RQ4); phân tích lỗi (~30 ảnh đoán sai); viết ghi chú kết quả RQ1, RQ2, RQ4; trình bày RQ1, RQ2, RQ4 |
-| **Nguyễn Vũ** | Chạy notebook Kaggle `WORKER = 1` và `WORKER = 3`; gom 4 zip vào `runs/`, chạy `scripts/analyze.py`, chạy bù run thiếu; chạy RQ5 trên webcam set (+ JAFFE); viết ghi chú kết quả RQ3, RQ5; chốt và commit `report/tables`; trình bày RQ3, RQ5 |
-| **Đoàn Phương Khang** | **Train lại theo quy trình công bằng** trên máy GPU riêng (xem mục *Chạy trên máy GPU riêng* bên dưới), upload `runs_fair.zip` lên Drive; nếu máy lỗi thì chạy `notebooks/kaggle_fair.ipynb` trên Kaggle với `SESSION = "A"`, `"B"`, `"C"`; đưa report lên Overleaf; kiểm chứng 22 tài liệu tham khảo; hoàn thiện Intro, Related Work, Method; viết Results, Discussion, Conclusion, Abstract từ ghi chú của Khôi và Vũ; làm slides (`report/slides.md`); trình bày phương pháp + kết luận |
+| **Vũ Thường Tín** (trưởng nhóm) | Điều phối nhóm; **chụp webcam set ngay** bằng `demo/app.py` (xem mục *Webcam set*), gửi `webcam_set/` cho Vũ qua Drive riêng; chạy demo với model tốt nhất; quay video demo dự phòng; duyệt report; trình bày mở đầu + demo |
+| **Lê Xuân Nhật Khôi** | ✅ Kaggle `WORKER = 0, 2`. **Làm ngay:** viết nháp ghi chú RQ1, RQ2 từ kết quả pilot (`results/pilot/`); kiểm chứng 22 tài liệu tham khảo trong `report/refs.bib`; phân tích lỗi bằng `scripts/error_gallery.py` (xem mục *Phân tích lỗi*). **Khi có kết quả mới:** chạy lại Grad-CAM (RQ4) trên checkpoint mới, kiểm tra hình, viết ghi chú RQ4, cập nhật số RQ1, RQ2. Tự làm slides RQ1, RQ2, RQ4; trình bày RQ1, RQ2, RQ4 |
+| **Nguyễn Vũ** | ✅ Kaggle `WORKER = 1, 3`. **Làm ngay:** viết nháp ghi chú RQ3 từ kết quả pilot; sửa mục Method/Setup trong `report/main.tex` theo quy trình công bằng (công thức chung, lưới learning rate, 3 seed cho mọi model, bảng hyperparameter); chạy RQ5 trên webcam set ngay khi nhận được (bằng checkpoint pilot). **Khi có `runs_fair.zip`:** ghép kết quả, chạy `analyze.py`, kiểm tra đủ 48 run, chạy lại RQ5 trên checkpoint mới, commit `report/tables` + `results/`; viết ghi chú RQ3, RQ5. Tự làm slides RQ3, RQ5; trình bày RQ3, RQ5 |
+| **Đoàn Phương Khang** | **Train lại theo quy trình công bằng** trên máy GPU riêng (xem mục *Chạy trên máy GPU riêng*), upload `runs_fair.zip` lên Drive; nếu máy lỗi thì chạy `notebooks/kaggle_fair.ipynb` trên Kaggle với `SESSION = "A"`, `"B"`, `"C"`. Trong lúc chờ: đưa report lên Overleaf, hoàn thiện Intro, Related Work. Sau đó viết Results, Discussion, Conclusion, Abstract từ ghi chú của Khôi và Vũ; ghép slides (`report/slides.md`), làm slide mở đầu, phương pháp, kết luận; trình bày phương pháp + kết luận |
+
+## Kết quả pilot (để viết nháp ngay)
+
+Grid đầu (32 run + CLIP) đã chạy xong. Bảng, hình và Grad-CAM của nó nằm ở `results/pilot/`: `tables/*.csv`, `tex/*.tex`, `figures/*.png|pdf`, `rq4/*.csv`, `errors/*.csv`. Dùng để viết **nháp** ghi chú và dàn ý; số cuối cùng trong report phải lấy từ kết quả quy trình công bằng.
+
+Phát hiện chính của pilot:
+- RQ1: ViT-S, ConvNeXt-T và CNN train từ đầu ngang nhau (khoảng 87%); ResNet-18 thấp hơn (85,9%); CLIP probe 84,0%, zero-shot 43,0%.
+- RQ2: với 1% dữ liệu, CLIP probe đạt 76% so với 57–60% của CNN và ResNet-18; từ 25% dữ liệu trở lên thì CNN vượt CLIP.
+- RQ3: confusion của model tương quan mạnh với bất đồng của người gán nhãn (Spearman 0,71–0,76); accuracy từ khoảng 60% ở ảnh người gán nhãn bất đồng nhiều lên khoảng 97% ở ảnh họ đồng thuận.
+- Lỗi: khoảng 80% ảnh đoán sai có ít nhất một người gán nhãn chọn giống model; lỗi lớn nhất là sadness → neutral (khoảng 1/4 số lỗi). Tập test có ảnh gần trùng nhau (cùng một khuôn mặt), nên đưa vào Limitations.
+
+## Phân tích lỗi (Khôi)
+
+```bash
+python scripts/error_gallery.py --runs runs/vit_small_frac1_seed0 runs/vgg_cnn_frac1_seed0 \
+    runs/resnet18_frac1_seed0 runs/convnext_tiny_frac1_seed0
+```
+
+Lưới ảnh của pilot đã có sẵn: Tín upload `results/pilot/errors/*_gallery.png` lên Drive, Khôi xem ngay không cần chạy gì. Muốn tự chạy (ví dụ trên checkpoint mới) thì cần `runs/` (giải nén các zip kết quả từ Drive vào thư mục gốc) và `data/` (`bash scripts/download_data.sh`). Model đầu tiên được phân tích; các model sau chỉ dùng để đếm lỗi chung. Kết quả ở `results/errors/`: `*_pairs.csv` (các cặp nhầm lẫn, tỉ lệ có người gán nhãn đồng ý với model), `*_errors.csv` (từng ảnh sai), `*_gallery.png` (30 ảnh sai tự tin nhất). File ảnh chứa khuôn mặt FER2013, **chỉ chia sẻ qua Drive**, không commit. Việc cần làm: xem 30 ảnh, xếp mỗi ảnh vào một nhóm (nhãn mơ hồ, nhãn sai, biểu cảm yếu, che khuất hoặc góc nghiêng, ảnh trùng...), đếm số ảnh mỗi nhóm, chọn 1 hình đưa vào report.
+
+## Webcam set (Tín)
+
+Không phụ thuộc vào kết quả train: ảnh lưu ra là ảnh khuôn mặt gốc, nhãn là phím bấm, không phải dự đoán của model.
+
+```bash
+.venv/bin/python demo/app.py --checkpoints runs/vgg_cnn_frac1_seed2/best.pt
+```
+
+Bấm `c` để bật chế độ chụp, rồi bấm phím theo biểu cảm **đang diễn**: `0` neutral, `1` happiness, `2` surprise, `3` sadness, `4` anger, `5` disgust, `6` fear, `7` contempt. Ảnh vào `webcam_set/<cảm xúc>/`. Mục tiêu: 4 người × 8 cảm xúc × 10–15 ảnh, đổi góc và ánh sáng. Cần mọi người đồng ý; không đưa lên git. JAFFE bỏ (phải xin cấp phép, không kịp).
 
 ## Quy trình train công bằng (thay cho grid đầu)
 
