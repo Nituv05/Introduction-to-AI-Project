@@ -34,3 +34,4 @@ device: null
 out_dir: runs_fair
 keep_checkpoint: true
 tag: null
+max_gpu_gb: null        # cap GPU memory on a shared card, e.g. 10 (CUDA only)

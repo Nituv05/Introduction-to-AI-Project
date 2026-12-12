@@ -15,6 +15,8 @@ webcam_set/
 runs/
 runs_fair/
 runs_paper/
+logs/
+runs_fair.zip
 checkpoints/
 *.pt
 *.pth

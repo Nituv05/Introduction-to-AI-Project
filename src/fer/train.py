@@ -96,6 +96,13 @@ def warmup_cosine(total_steps: int, warmup_steps: int):
 def train(cfg: dict) -> dict:
     set_seed(cfg["seed"])
     device = pick_device(cfg.get("device"))
+    if device.type == "cuda":
+        # Shared GPUs: cap this process (max_gpu_gb) so it fails with an OOM error instead of
+        # taking memory other users need. The peak actually used is logged in meta.json.
+        torch.cuda.reset_peak_memory_stats(device)
+        if cfg.get("max_gpu_gb"):
+            total = torch.cuda.get_device_properties(device).total_memory
+            torch.cuda.set_per_process_memory_fraction(min(1.0, cfg["max_gpu_gb"] * 2**30 / total), device)
     out_dir = Path(cfg["out_dir"]) / run_name(cfg)
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "config.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False))
@@ -194,11 +201,13 @@ def train(cfg: dict) -> dict:
         "n_params": n_params, "n_train": int(len(train_pos)), "img_size": spec.img_size,
         "epochs_run": history[-1]["epoch"], "best_val": best_score, "train_seconds": train_seconds,
         "device": str(device), "config": cfg,
+        "peak_gpu_gb": round(torch.cuda.max_memory_allocated(device) / 2**30, 2) if device.type == "cuda" else None,
     }
     metrics = write_run(out_dir, meta, predictions)
     if not cfg.get("keep_checkpoint", True):
         (out_dir / "best.pt").unlink()
-    print(f"[{run_name(cfg)}] test accuracy={metrics['test']['accuracy']:.4f} macro_f1={metrics['test']['macro_f1']:.4f}")
+    peak = f" peak_gpu={meta['peak_gpu_gb']}GB" if meta["peak_gpu_gb"] is not None else ""
+    print(f"[{run_name(cfg)}] test accuracy={metrics['test']['accuracy']:.4f} macro_f1={metrics['test']['macro_f1']:.4f}{peak}")
     return metrics
 
 
