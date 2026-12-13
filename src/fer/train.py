@@ -97,6 +97,10 @@ def train(cfg: dict) -> dict:
     set_seed(cfg["seed"])
     device = pick_device(cfg.get("device"))
     if device.type == "cuda":
+        # Memory stats need an initialized CUDA runtime and the cap requires an indexed device.
+        torch.cuda.init()
+        if device.index is None:
+            device = torch.device("cuda", torch.cuda.current_device())
         # Shared GPUs: cap this process (max_gpu_gb) so it fails with an OOM error instead of
         # taking memory other users need. The peak actually used is logged in meta.json.
         torch.cuda.reset_peak_memory_stats(device)
