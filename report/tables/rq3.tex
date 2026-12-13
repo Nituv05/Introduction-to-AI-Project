@@ -1,0 +1,18 @@
+\begin{table}[t]
+\centering\small
+\caption{Rank correlation between off-diagonal model confusions and human annotator confusions (FERPlus test).}
+\label{tab:rq3}
+\begin{adjustbox}{max width=\columnwidth}
+\begin{tabular}{lcc}
+\toprule
+Model & Spearman $\rho$ & $p$ \\
+\midrule
+CNN (scratch) & 0.77 & 3e-12 \\
+ResNet-18 & 0.77 & 2.6e-12 \\
+ConvNeXt-T & 0.73 & 1.7e-10 \\
+ViT-S/16 & 0.85 & 1.5e-16 \\
+CLIP probe & 0.71 & 9.9e-10 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}

@@ -14,6 +14,7 @@ script can be run at any point of the project.
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -79,11 +80,75 @@ def write_latex(df: pd.DataFrame, path: Path, caption: str, label: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     cols = "l" + "c" * (df.shape[1] - 1)
     lines = [r"\begin{table}[t]", r"\centering\small", rf"\caption{{{caption}}}", rf"\label{{{label}}}",
+             r"\begin{adjustbox}{max width=\columnwidth}",  # shrink only if wider than the column
              rf"\begin{{tabular}}{{{cols}}}", r"\toprule", " & ".join(df.columns) + r" \\", r"\midrule"]
     lines += [" & ".join(str(v) for v in row) + r" \\" for row in df.itertuples(index=False)]
-    lines += [r"\bottomrule", r"\end{tabular}", r"\end{table}"]
+    lines += [r"\bottomrule", r"\end{tabular}", r"\end{adjustbox}", r"\end{table}"]
     path.write_text("\n".join(lines) + "\n")
     print(f"  table  {path}")
+
+
+# ---------------------------------------------------------------- learning-rate sweep
+
+def lr_sweep(fair_dir: Path, out: Path, tex: Path) -> None:
+    """Validation accuracy of every learning rate in the fair protocol's sweep (seed 0)."""
+    files = sorted(fair_dir.glob("selected_*.json"))
+    if not files:
+        print(f"LR sweep: no {fair_dir}/selected_*.json, skipped")
+        return
+    rows = []
+    for f in files:
+        sel = json.loads(f.read_text())
+        for lr, acc in sel["sweep_val_accuracy"].items():
+            rows.append({"model": sel["model"], "lr": float(lr), "val_accuracy": acc, "selected": float(lr) == sel["lr"]})
+    df = pd.DataFrame(rows)
+    df.to_csv(out / "tables" / "lr_sweep.csv", index=False)
+    lrs = sorted(df.lr.unique())
+
+    def lr_tex(lr: float) -> str:
+        mant, exp = f"{lr:.0e}".split("e")
+        return f"${mant}\\cdot10^{{{int(exp)}}}$" if mant != "1" else f"$10^{{{int(exp)}}}$"
+
+    table = {"Model": [LABELS[m] for m in ordered(df.model.unique())]}
+    for lr in lrs:
+        col = []
+        for m in ordered(df.model.unique()):
+            r = df[(df.model == m) & (df.lr == lr)]
+            v = f"{r.val_accuracy.iloc[0] * 100:.1f}" if len(r) else "--"
+            col.append(f"\\textbf{{{v}}}" if len(r) and r.selected.iloc[0] else v)
+        table[lr_tex(lr)] = col
+    write_latex(pd.DataFrame(table), tex / "lr_sweep.tex",
+                "Learning-rate selection: validation accuracy (\\%, seed 0) for each value of the shared grid; "
+                "the selected value is in bold.", "tab:lr")
+
+
+def recipe_sensitivity(pilot_dir: Path, runs: pd.DataFrame, out: Path, tex: Path) -> None:
+    """Full-data test accuracy under the pilot (hand-picked per-model recipes) vs. the fair protocol."""
+    pilot = load_runs(pilot_dir) if pilot_dir.exists() else pd.DataFrame()
+    if pilot.empty or runs.empty:
+        print("Recipe sensitivity: no pilot runs, skipped")
+        return
+
+    def full(df: pd.DataFrame) -> pd.DataFrame:
+        df = df[(df.split == "test") & (df.fraction == 1.0) & df.model.isin(["vgg_cnn", "resnet18", "convnext_tiny", "vit_small"])]
+        return df.groupby("model").agg(acc_mean=("accuracy", "mean"), acc_std=("accuracy", "std"), n=("seed", "nunique"))
+
+    a, b = full(pilot), full(runs)
+    models = ordered(set(a.index) & set(b.index))
+    df = pd.DataFrame({"model": models,
+                       "pilot_acc": [a.acc_mean[m] for m in models], "pilot_seeds": [a.n[m] for m in models],
+                       "fair_acc": [b.acc_mean[m] for m in models], "fair_seeds": [b.n[m] for m in models]})
+    df["pilot_rank"] = df.pilot_acc.rank(ascending=False).astype(int)
+    df["fair_rank"] = df.fair_acc.rank(ascending=False).astype(int)
+    df.to_csv(out / "tables" / "recipe_sensitivity.csv", index=False)
+    write_latex(pd.DataFrame({
+        "Model": [LABELS[m] for m in models],
+        "Pilot": [f"{pm(a.acc_mean[m], a.acc_std[m])} (\\#{r})" for m, r in zip(models, df.pilot_rank)],
+        "Shared recipe": [f"{pm(b.acc_mean[m], b.acc_std[m])} (\\#{r})" for m, r in zip(models, df.fair_rank)],
+    }), tex / "recipe_sensitivity.tex",
+        "Recipe sensitivity: full-data test accuracy (\\%) and rank with hand-picked per-model recipes "
+        "(pilot; one seed for ConvNeXt-T and ViT-S/16) and with the shared recipe of Section~\\ref{sec:method}.",
+        "tab:recipe")
 
 
 # ---------------------------------------------------------------- RQ1
@@ -331,6 +396,8 @@ def main() -> None:
     parser.add_argument("--fer2013-csv", default="data/fer2013.csv")
     parser.add_argument("--ferplus-csv", default="data/fer2013new.csv")
     parser.add_argument("--cache", default="data/ferplus_majority.npz")
+    parser.add_argument("--fair-dir", default="runs_fair", type=Path, help="for the learning-rate sweep table")
+    parser.add_argument("--pilot-runs", default="runs", type=Path, help="pilot grid, for the recipe-sensitivity table")
     args = parser.parse_args()
     (args.out / "tables").mkdir(parents=True, exist_ok=True)
 
@@ -344,7 +411,10 @@ def main() -> None:
     data = None
     if Path(args.cache).exists() or Path(args.fer2013_csv).exists():
         data = load_ferplus(args.fer2013_csv, args.ferplus_csv, "majority", args.cache)
+    lr_sweep(args.fair_dir, args.out, args.tex)
     if not runs.empty:
+        if args.pilot_runs.resolve() != args.runs.resolve():
+            recipe_sensitivity(args.pilot_runs, runs, args.out, args.tex)
         rq1(runs, args.out, args.tex)
         rq2(runs, args.out, args.tex)
         rq3(runs, data, args.out, args.tex)

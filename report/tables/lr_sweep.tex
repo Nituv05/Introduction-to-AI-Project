@@ -1,0 +1,17 @@
+\begin{table}[t]
+\centering\small
+\caption{Learning-rate selection: validation accuracy (\%, seed 0) for each value of the shared grid; the selected value is in bold.}
+\label{tab:lr}
+\begin{adjustbox}{max width=\columnwidth}
+\begin{tabular}{lcccc}
+\toprule
+Model & $3\cdot10^{-5}$ & $10^{-4}$ & $3\cdot10^{-4}$ & $10^{-3}$ \\
+\midrule
+CNN (scratch) & 83.3 & 86.6 & \textbf{87.4} & 87.3 \\
+ResNet-18 & 79.9 & 85.8 & 86.1 & \textbf{87.7} \\
+ConvNeXt-T & 88.2 & 88.4 & 88.5 & \textbf{88.8} \\
+ViT-S/16 & 89.1 & \textbf{89.2} & 88.7 & 88.1 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}

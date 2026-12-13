@@ -1,0 +1,17 @@
+\begin{table}[t]
+\centering\small
+\caption{Recipe sensitivity: full-data test accuracy (\%) and rank with hand-picked per-model recipes (pilot; one seed for ConvNeXt-T and ViT-S/16) and with the shared recipe of Section~\ref{sec:method}.}
+\label{tab:recipe}
+\begin{adjustbox}{max width=\columnwidth}
+\begin{tabular}{lcc}
+\toprule
+Model & Pilot & Shared recipe \\
+\midrule
+CNN (scratch) & 87.2 $\pm$ 0.7 (\#3) & 86.2 $\pm$ 0.4 (\#4) \\
+ResNet-18 & 85.9 $\pm$ 0.5 (\#4) & 87.4 $\pm$ 0.3 (\#3) \\
+ConvNeXt-T & 87.4 (\#2) & 87.9 $\pm$ 0.8 (\#2) \\
+ViT-S/16 & 87.7 (\#1) & 88.8 $\pm$ 0.5 (\#1) \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}

@@ -7,6 +7,7 @@
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx}
 \usepackage{booktabs}
+\usepackage{adjustbox}
 \usepackage{xcolor}
 \usepackage{url}
 \usepackage[hidelinks]{hyperref}
@@ -50,6 +51,7 @@ Our contributions are: (1) a reproducible protocol with repeated seeds and signi
 \textbf{Interpretability and human factors.} Grad-CAM~\cite{selvaraju2017gradcam} highlights image regions that increase a class score. FACS~\cite{ekman1978facs} describes expressions as combinations of facial action units, e.g.\ lip-corner pulling for happiness. Barrett et al.~\cite{barrett2019emotional} caution that facial movements are not a reliable readout of inner emotion, which frames our task as recognising \emph{displayed} expressions as labelled by people.
 
 \section{Method}
+\label{sec:method}
 \subsection{Data}
 We use FER2013 images with FERPlus labels and the official split (Training / PublicTest / PrivateTest as train / validation / test). Following the FERPlus majority rule, single votes are treated as outliers and an image keeps the emotion with strictly more than half of the remaining votes; images whose winner is \emph{unknown} or \emph{not a face} are removed. This keeps 31{,}412 of the 35{,}887 images: 25{,}060 for training, 3{,}199 for validation and 3{,}153 for testing (Table~\ref{tab:data}). The classes are highly imbalanced: neutral and happiness make up 64\% of the training set, while disgust and contempt have only 119 training images each, which is why we report macro-F1 next to accuracy. Annotators are far from unanimous: on the test set the winning emotion receives on average 82\% of the votes. We retain each image's eight emotion vote counts for RQ3.
 
@@ -78,14 +80,16 @@ Total & 25{,}060 & 3{,}199 & 3{,}153 \\
 \subsection{Models}
 \begin{itemize}
   \item \textbf{CNN (scratch)}: a VGG-style network with four blocks of two $3\times3$ convolutions with batch normalisation and max-pooling (64--512 channels, 4.7M parameters) on $48\times48$ grayscale input.
-  \item \textbf{ResNet-18}~\cite{he2016resnet} and \textbf{ConvNeXt-Tiny}~\cite{liu2022convnext}, ImageNet-1k pretrained, at $112$ and $128$ pixels.
+  \item \textbf{ResNet-18}~\cite{he2016resnet} and \textbf{ConvNeXt-Tiny}~\cite{liu2022convnext}, ImageNet-1k pretrained, both at $128$ pixels.
   \item \textbf{ViT-S/16}~\cite{dosovitskiy2021vit}, ImageNet-21k pretrained and ImageNet-1k fine-tuned~\cite{steiner2022augreg}, at $224$ pixels.
   \item \textbf{CLIP ViT-B/32}~\cite{radford2021clip}: zero-shot with prompt ensembling over four templates (e.g.\ ``a photo of a \{happy\} face.''), and a linear probe (multinomial logistic regression on frozen, $\ell_2$-normalised image embeddings, regularisation chosen on validation).
 \end{itemize}
 Pretrained backbones receive the grayscale face replicated to three channels and the normalisation statistics of their pretraining. All weights come from \texttt{timm}~\cite{wightman2019timm} and OpenCLIP.
 
 \subsection{Training protocol}
-Every trained model uses the same recipe: AdamW~\cite{loshchilov2019adamw} with weight decay $0.05$, 5\% linear warm-up then cosine decay, label smoothing $0.1$, batch size $128$ (smaller for ViT/ConvNeXt), mixed precision, and identical augmentation (random resized crop with scale $0.8$--$1$, horizontal flip, $\pm10^\circ$ rotation). Only the learning rate is set per family (scratch $10^{-3}$, ResNet $3\cdot10^{-4}$, ConvNeXt $10^{-4}$, ViT $5\cdot10^{-5}$). The checkpoint with the best validation accuracy is evaluated once on the test split. The scratch CNN and ResNet-18 are run with three seeds in every configuration; because of our compute budget, ConvNeXt-Tiny and ViT-S/16 are run with one seed, so their results carry no standard deviation.
+Every trained model uses the same recipe and budget: AdamW~\cite{loshchilov2019adamw} with weight decay $0.05$, at most 30 epochs with 5\% linear warm-up then cosine decay, batch size $64$, dropout $0.1$, label smoothing $0.1$, mixed precision, identical augmentation (random resized crop with scale $0.8$--$1$, horizontal flip, $\pm10^\circ$ rotation) and early stopping with patience 8 on validation accuracy. The only per-model choice is the learning rate, selected from the same grid $\{3\cdot10^{-5}, 10^{-4}, 3\cdot10^{-4}, 10^{-3}\}$ by validation accuracy with seed 0 (Table~\ref{tab:lr}); each model is then trained with two more seeds at the selected value, so every model has three seeds. The checkpoint with the best validation accuracy is evaluated once on the test split, which is never used for any choice. A pilot run with hand-picked per-model recipes is reported in Section~\ref{sec:discussion} only to show how sensitive the ranking is to the recipe.
+
+\tablefile{lr_sweep}
 
 \subsection{Data-efficiency protocol (RQ2)}
 For fractions $f\in\{1,5,10,25,100\}\%$ we draw class-stratified subsets of the training set. For a given seed the subsets are \emph{nested} ($1\%\subset5\%\subset\dots$), so differences between fractions are not caused by which images were drawn. Because small subsets give few updates per epoch, every run performs at least 1{,}500 optimisation steps.
@@ -94,7 +98,7 @@ For fractions $f\in\{1,5,10,25,100\}\%$ we draw class-stratified subsets of the 
 For every test image with label $i$ we normalise its emotion votes to a distribution, and average these per label to obtain a human confusion matrix $H_{ij}$, the share of votes going to emotion $j$ for images labelled $i$. The model counterpart $M_{ij}$ is the row-normalised confusion matrix averaged over seeds. We report the Spearman correlation between the 56 off-diagonal entries of $M$ and $H$, and test accuracy as a function of annotator agreement (the vote share of the top emotion).
 
 \subsection{Where models look (RQ4)}
-We compute Grad-CAM~\cite{selvaraju2017gradcam} for the true class on up to 150 test images per class, using the last convolutional stage (CNNs) or the last block's token map (ViT). Eye, brow, nose and mouth regions are the convex hulls of MediaPipe Face Mesh landmarks~\cite{kartynnik2019facemesh} detected on an upscaled copy of each face; as a robustness check we repeat the analysis with fixed regions on the roughly aligned crops. For each region we report the \emph{heat density}, the share of Grad-CAM mass divided by the share of image area, so that $1$ means no preference and values above $1$ mean the region is used more than its size implies.
+We compute Grad-CAM~\cite{selvaraju2017gradcam} for the true class on up to 150 test images per class, using the penultimate stage of the CNNs ($12\times12$ maps for the scratch CNN, $8\times8$ for ResNet-18 and ConvNeXt-T) and the last block's $14\times14$ token map for ViT; the last CNN stage gives only $4\times4$--$6\times6$ maps, too coarse to separate facial regions. Eye, brow, nose and mouth regions are the convex hulls of MediaPipe Face Mesh landmarks~\cite{kartynnik2019facemesh} detected on an upscaled copy of each face; as a robustness check we repeat the analysis with fixed regions on the roughly aligned crops. For each region we report the \emph{heat density}, the share of Grad-CAM mass divided by the share of image area, so that $1$ means no preference and values above $1$ mean the region is used more than its size implies.
 
 \subsection{Generalisation (RQ5) and statistics}
 Models trained on FERPlus are evaluated without fine-tuning on a webcam set of \todo{N} images recorded by the team with consent, captured and preprocessed by exactly the same pipeline as the demo\todo{, and on JAFFE~\cite{lyons1998jaffe} if obtained in time}. Because these sets lack \emph{contempt}, we report accuracy and macro-F1 over the classes present. We report mean $\pm$ standard deviation over seeds, and compare the best model with each other model with McNemar's test~\cite{dietterich1998tests} and a paired bootstrap confidence interval~\cite{efron1993bootstrap} on the test set.
@@ -154,9 +158,13 @@ Models trained on FERPlus are evaluated without fine-tuning on a webcam set of \
 The demo detects faces with OpenCV's Haar cascade~\cite{viola2001rapid}, crops the largest face with a 10\% margin, converts it to a $48\times48$ grayscale image exactly as in training, and shows the class probabilities averaged over the last five frames. A key toggles between models, which makes the gap between the scratch CNN and the best transfer model visible live, and another key overlays Grad-CAM to show the regions behind each prediction. The same capture tool produced our webcam test set. \todo{Frames per second on the presentation laptop for each model.}
 
 \section{Discussion and Limitations}
+\label{sec:discussion}
 \todo{Synthesise RQ1--RQ5 in one paragraph: what matters most (pretraining? architecture? data?) and what the human comparison says about the ceiling of FERPlus.}
 
-Our study has several limitations. FERPlus images are small, web-scraped and mostly frontal; our conclusions may not hold for high-resolution or video data. We use one recipe per family with a lightly tuned learning rate, so a family might improve with more tuning. Grad-CAM shows evidence used for a class score, not a causal explanation, and landmark detection on $48\times48$ faces is imperfect (we report the detection rate and repeat with fixed regions). The webcam set is small and contains only team members, so it measures robustness to a new capture setting rather than to population diversity.
+\tablefile{recipe_sensitivity}
+\todo{Recipe sensitivity (Table~\ref{tab:recipe}): with hand-picked recipes the scratch CNN ranked above ResNet-18; under the shared recipe the order flips. Rankings between models within about one point depend on the recipe; only gaps that survive both settings (ViT-S/16 on top, CLIP probe below the fine-tuned models) should be read as findings.}
+
+Our study has several limitations. FERPlus images are small, web-scraped and mostly frontal; our conclusions may not hold for high-resolution or video data. All models share one recipe and only the learning rate is tuned, on a four-point grid; ResNet-18 and ConvNeXt-T selected its largest value, so they may gain from a wider grid, and other hyperparameters (e.g.\ dropout) could favour some families. Grad-CAM shows evidence used for a class score, not a causal explanation, and landmark detection on $48\times48$ faces is imperfect (we report the detection rate and repeat with fixed regions). The webcam set is small and contains only team members, so it measures robustness to a new capture setting rather than to population diversity.
 
 \textbf{Ethics.} Expression recognition labels what a face displays, not what a person feels~\cite{barrett2019emotional}. FER datasets are demographically unbalanced, and errors may differ across groups. Webcam images were collected with the written consent of every participant and are not released. The demo is an educational tool and should not be used to assess people.
 
