@@ -28,18 +28,19 @@
 Real-Time Facial Emotion Recognition with Transfer Learning:\\ Choosing, Testing and Understanding the Model\\[0.3cm]
 {\normalfont\normalsize
 \begin{tabular}{ll}
-  \textbf{Instructor:} & \todo{instructor} \\
+  \textbf{Instructor:} & Dr.\ Dam Quang Tuan \\
   \textbf{Course:} & Introduction to Artificial Intelligence \\
-  \textbf{Class ID:} & \todo{class ID} \\
-  \textbf{Academic semester:} & \todo{semester} \\
+  \textbf{Class ID:} & IT3160E \\
+  \textbf{Group:} & 8 \\
+  \textbf{Academic semester:} & 2026.1 \\
 \end{tabular}\\[0.4cm]}
 }
 
 \begin{icmlauthorlist}
-\icmlauthor{Vu Thuong Tin}{}
-\icmlauthor{Le Xuan Nhat Khoi}{}
-\icmlauthor{Nguyen Vu}{}
-\icmlauthor{Doan Phuong Khang}{}
+\icmlauthor{Vu Thuong Tin (20230091)}{}
+\icmlauthor{Doan Phuong Khang (20235510)}{}
+\icmlauthor{Le Xuan Nhat Khoi (202416711)}{}
+\icmlauthor{Bui Nguyen Vu (202416768)}{}
 \end{icmlauthorlist}
 
 \vskip 0.3in
@@ -237,7 +238,7 @@ The pretrained CNNs look where FACS says the evidence is (\cref{fig:cams,fig:reg
 We built a real-time facial emotion recognition system from standard models and studied how they work. Learning from labelled faces is essential (43.0\% without training, 88.8\% for a fine-tuned ViT-S/16), pretraining matters most when labels are scarce, and the differences between modern architectures are small and recipe-dependent. The models recognise happiness, surprise and neutral faces reliably, struggle with sadness and rare emotions, and mostly fail on faces that people also disagree on; their evidence lies on the facial regions FACS describes. The system runs in real time on a laptop and tolerates ordinary lighting changes and head tilt, but needs a sharp, close and uncovered face, and on faces from a different source (synthetic portraits) accuracy drops to about 45--49\%, with subtle emotions falling back to neutral. A natural next step is to train on the annotators' vote distributions instead of majority labels, so that the model learns the ambiguity it is currently penalised for.
 
 \section*{Team Contributions}
-Vu Thuong Tin: coordination, system and real-time demo, analysis pipeline, robustness experiments (RQ5). Le Xuan Nhat Khoi: pilot training on Kaggle, CLIP baselines, Grad-CAM analysis (RQ1, RQ2, RQ4). Nguyen Vu: pilot training on Kaggle, aggregation and statistical analysis (RQ3, RQ5). Doan Phuong Khang: fair-protocol training (48 GPU runs), report and slides. All members reviewed the report.
+Vu Thuong Tin: coordination, system and real-time demo, analysis pipeline, robustness experiments (RQ5). Le Xuan Nhat Khoi: pilot training on Kaggle, CLIP baselines, Grad-CAM analysis (RQ1, RQ2, RQ4). Bui Nguyen Vu: pilot training on Kaggle, aggregation and statistical analysis (RQ3, RQ5). Doan Phuong Khang: fair-protocol training (48 GPU runs), report and slides. All members reviewed the report.
 
 \bibliography{refs}
 \bibliographystyle{icml2025}

@@ -13,7 +13,7 @@ Chi tiết câu hỏi nghiên cứu xem `README.md`. Các lệnh chạy cụ th�
 Xem chi tiết trong [`docs/TASKS.md`](TASKS.md):
 - **Vũ Thường Tín** (trưởng nhóm): điều phối, webcam set, demo + video dự phòng, duyệt report.
 - **Lê Xuân Nhật Khôi**: chạy Kaggle phần 0 và 2, CLIP, Grad-CAM; ghi chú kết quả RQ1, RQ2, RQ4.
-- **Nguyễn Vũ**: chạy Kaggle phần 1 và 3, gom kết quả, `analyze.py`; ghi chú kết quả RQ3, RQ5.
+- **Bùi Nguyễn Vũ**: chạy Kaggle phần 1 và 3, gom kết quả, `analyze.py`; ghi chú kết quả RQ3, RQ5.
 - **Đoàn Phương Khang**: report + slides.
 
 ## Gom kết quả
