@@ -1,0 +1,17 @@
+\begin{table}[t]
+\centering\small
+\caption{Time per face (model only, batch 1) and end-to-end frames per second including face detection (4.7 ms per 640$\times$480 frame), on a laptop (Apple M2).}
+\label{tab:rq5speed}
+\begin{adjustbox}{max width=\columnwidth}
+\begin{tabular}{lccccc}
+\toprule
+Model & Input & CPU ms & CPU fps & MPS ms & MPS fps \\
+\midrule
+CNN (scratch) & 48 px & 3.8 & 117 & 2.0 & 150 \\
+ResNet-18 & 128 px & 7.0 & 85 & 3.6 & 120 \\
+ConvNeXt-T & 128 px & 206.1 & 5 & 6.6 & 89 \\
+ViT-S/16 & 224 px & 26.9 & 32 & 11.3 & 62 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}

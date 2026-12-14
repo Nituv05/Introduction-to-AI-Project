@@ -1,0 +1,23 @@
+\begin{table}[t]
+\centering\small
+\caption{Test accuracy (\%) under simulated webcam conditions, mean of three seeds; in brackets the change from clean images.}
+\label{tab:rq5robust}
+\begin{adjustbox}{max width=\columnwidth}
+\begin{tabular}{lcccc}
+\toprule
+Condition & CNN (scratch) & ResNet-18 & ConvNeXt-T & ViT-S/16 \\
+\midrule
+Clean & 86.2 & 87.4 & 87.9 & 88.8 \\
+Dim light & 82.1 (-4.1) & 82.4 (-5.1) & 84.6 (-3.3) & 84.7 (-4.1) \\
+Over-exposed & 72.0 (-14.2) & 68.2 (-19.2) & 73.2 (-14.7) & 73.5 (-15.4) \\
+Low contrast & 82.6 (-3.6) & 82.4 (-5.0) & 85.3 (-2.7) & 85.5 (-3.4) \\
+Blur & 71.9 (-14.3) & 65.6 (-21.8) & 69.5 (-18.4) & 68.9 (-20.0) \\
+Sensor noise & 60.7 (-25.4) & 55.6 (-31.9) & 62.0 (-26.0) & 64.5 (-24.4) \\
+Far away (16 px) & 57.1 (-29.0) & 50.8 (-36.7) & 55.0 (-32.9) & 55.4 (-33.4) \\
+Head tilt 25$^\circ$ & 78.5 (-7.7) & 80.4 (-7.1) & 81.3 (-6.7) & 83.2 (-5.6) \\
+Eyes covered & 71.5 (-14.6) & 70.7 (-16.7) & 72.5 (-15.4) & 74.8 (-14.0) \\
+Mouth covered & 50.3 (-35.8) & 52.8 (-34.6) & 57.0 (-30.9) & 59.6 (-29.2) \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}

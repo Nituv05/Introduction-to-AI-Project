@@ -373,18 +373,30 @@ def rq4(rq4_dir: Path, out: Path, tex: Path) -> None:
 
 # ---------------------------------------------------------------- RQ5
 
-def rq5(runs_dir: Path, out: Path, tex: Path) -> None:
+def rq5(runs_dir: Path, out: Path, tex: Path, runs: pd.DataFrame | None = None) -> None:
     ext = load_external(runs_dir)
     if ext.empty:
         print("RQ5: no external_*.json yet (run fer.evaluate / clip_eval --external), skipped")
         return
     ext = ext[(ext.fraction == 1.0) | (ext.model == "clip_zeroshot")]
-    g = ext.groupby(["model", "dataset"]).accuracy.agg(["mean", "std"]).reset_index()
+    g = (ext.groupby(["model", "dataset"])
+         .agg(mean=("accuracy", "mean"), std=("accuracy", "std"), f1=("macro_f1", "mean"), n=("n", "first"), seeds=("seed", "nunique"))
+         .reset_index())
     g.to_csv(out / "tables" / "rq5.csv", index=False)
-    wide = g.assign(cell=[pm(a, s) for a, s in zip(g["mean"], g["std"])]).pivot(index="model", columns="dataset", values="cell")
-    wide = wide.loc[ordered(wide.index)]
-    wide.insert(0, "Model", [LABELS[m] for m in wide.index])
-    write_latex(wide.fillna("--"), tex / "rq5.tex", "Accuracy (\\%) on data not seen in training (models trained on FERPlus).", "tab:rq5")
+    table = pd.DataFrame({"Model": [LABELS[m] for m in ordered(g.model)]})
+    if runs is not None and not runs.empty:
+        test = runs[(runs.split == "test") & (runs.fraction == 1.0)].groupby("model").accuracy.agg(["mean", "std"])
+        table["FERPlus test"] = [pm(test.loc[m, "mean"], test.loc[m, "std"]) if m in test.index else "--" for m in ordered(g.model)]
+    for d in sorted(g.dataset.unique()):
+        sub = g[g.dataset == d].set_index("model")
+        n = int(sub.n.iloc[0])
+        table[f"{d.capitalize()} acc."] = [pm(sub.loc[m, "mean"], sub.loc[m, "std"]) if m in sub.index else "--" for m in ordered(g.model)]
+        table[f"{d.capitalize()} F1"] = [f"{sub.loc[m, 'f1'] * 100:.1f}" if m in sub.index else "--" for m in ordered(g.model)]
+        print(f"RQ5: {d}: {n} images")
+    sizes = ", ".join(f"{d} {int(g[g.dataset == d].n.iloc[0])} images" for d in sorted(g.dataset.unique()))
+    write_latex(table, tex / "rq5.tex",
+                f"Accuracy and macro-F1 over the classes present (\\%) on data not seen in training ({sizes}), "
+                "next to the FERPlus test accuracy; mean of three seeds.", "tab:rq5")
 
 
 def main() -> None:
@@ -419,7 +431,7 @@ def main() -> None:
         rq2(runs, args.out, args.tex)
         rq3(runs, data, args.out, args.tex)
     rq4(args.rq4_dir, args.out, args.tex)
-    rq5(args.runs, args.out, args.tex)
+    rq5(args.runs, args.out, args.tex, runs)
 
 
 if __name__ == "__main__":

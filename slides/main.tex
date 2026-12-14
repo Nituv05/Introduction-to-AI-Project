@@ -1,0 +1,345 @@
+% Build: cd slides && latexmk -xelatex main.tex   (figures come from ../results/figures, tables from ../report/tables)
+\documentclass[aspectratio=169,10pt]{beamer}
+\newcommand{\slideContentTopPadding}{0cm}
+\newcommand{\slideContentLeftMargin}{0.9cm}
+\newcommand{\slideContentRightMargin}{0.9cm}
+\def\hustHeaderHeight{1.25cm}
+\usetheme[169,blue]{HUST}
+\useStyleHustOnly
+\showPageNumber
+
+\usepackage{fontspec}
+\usepackage{booktabs}
+\usepackage{adjustbox}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\graphicspath{{images/}{../results/figures/}}
+
+\definecolor{hustred}{HTML}{ce1628}
+\definecolor{ink}{HTML}{1a1a1a}
+\definecolor{mut}{HTML}{5c5c5c}
+\setbeamercolor{normal text}{fg=ink}
+\setbeamercolor{structure}{fg=hustprimary}
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamertemplate{itemize items}{\color{hustred}\small$\blacktriangleright$}
+\setbeamertemplate{caption}{\insertcaption}
+
+\newcommand{\take}[1]{\par\vspace{4pt}{\color{hustred}\bfseries Takeaway:}~#1}
+\newcommand{\fig}[2]{\IfFileExists{../results/figures/#1.pdf}{\includegraphics[width=#2]{#1.pdf}}{\fbox{\parbox{#2}{\centering\color{hustred}[run scripts to create \detokenize{#1}]}}}}
+\newcommand{\tab}[1]{\IfFileExists{../report/tables/#1.tex}{{\renewenvironment{table}[1][]{}{}\renewcommand{\caption}[1]{}\renewcommand{\label}[1]{}\input{../report/tables/#1.tex}}}{{\color{hustred}[run scripts to create \detokenize{#1}]}}}
+\newcommand{\pending}[1]{{\color{hustred}\bfseries [#1]}}
+
+\title{Real-Time Facial Emotion Recognition with Transfer Learning}
+\subtitle{Choosing, testing and understanding the model}
+\author{Vũ Thường Tín \quad Lê Xuân Nhật Khôi \quad Nguyễn Vũ \quad Đoàn Phương Khang}
+\institute{Introduction to Artificial Intelligence}
+
+\newcommand{\mytitlepage}{{%
+  \setbeamertemplate{background}{\includegraphics[width=\paperwidth,height=\paperheight]{hust-blue-169-title.png}}
+  \begin{frame}[plain]
+  \begin{tikzpicture}[remember picture, overlay]
+    \node[anchor=west, text width=0.6\paperwidth, align=left] at ([xshift=0.65cm, yshift=-0.25cm]current page.west) {%
+      \hyphenpenalty=10000 {\color{hustprimary}\LARGE\bfseries Real-Time Facial Emotion Recognition with Transfer Learning\par}
+      \vspace{6pt}
+      {\color{black!75}\large Choosing, testing and understanding the model\par}
+      \vspace{12pt}
+      {\color{hustprimary}\small\bfseries Presented by\par}
+      \vspace{2pt}
+      {\small Vũ Thường Tín \textbullet{} Lê Xuân Nhật Khôi \textbullet{} Nguyễn Vũ \textbullet{} Đoàn Phương Khang\par}
+      \vspace{6pt}
+      {\color{hustprimary}\footnotesize\bfseries Introduction to Artificial Intelligence\par}
+    };
+  \end{tikzpicture}
+  \end{frame}}}
+
+\begin{document}
+
+\mytitlepage
+
+% ------------------------------------------------------------------ 1. Motivation
+\begin{frame}{Motivation: which emotion is this person showing?}
+\begin{columns}[T]
+\column{0.55\textwidth}
+\begin{itemize}
+  \item Machines that react to people need to read facial expressions: online classes, assistants, accessibility tools.
+  \item \textbf{Our goal:} a system that looks at a webcam and says which of 8 emotions a face displays, \textbf{in real time}.
+  \item Building it raises practical questions a single accuracy number does not answer.
+\end{itemize}
+\vspace{6pt}
+{\small\color{mut} We recognise the expression a face \emph{displays}, as labelled by people, not what the person feels inside (Barrett et al., 2019).}
+\column{0.42\textwidth}
+\begin{block}{What we do \emph{not} claim}
+\small We do not invent a new architecture or chase the state of the art.\\[3pt]
+We build the system from standard models and study \textbf{how and why} they work, where they fail, and whether they hold up in practice.
+\end{block}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Five questions, in the order a builder would ask them}
+\renewcommand{\arraystretch}{1.25}
+\small
+\begin{tabular}{@{}p{0.5cm}p{6.4cm}p{6.6cm}@{}}
+\toprule
+& \textbf{Question} & \textbf{How we answer it} \\
+\midrule
+\color{hustred}\bfseries 1 & Which model should the system use? & No training, a linear layer, training from scratch, fine-tuning \\
+\color{hustred}\bfseries 2 & How many labelled images are needed? & Retrain with 1, 5, 10, 25, 100\% of labels \\
+\color{hustred}\bfseries 3 & Which emotions are easy or hard, and why? & Per-class results; compare errors with 10 human votes per image \\
+\color{hustred}\bfseries 4 & What does the model look at? & Grad-CAM heat on eyes, brows, nose, mouth \\
+\color{hustred}\bfseries 5 & Does it work in practice? & Speed, simulated webcam conditions, covering the face \\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+% ------------------------------------------------------------------ 2. Data and system
+\hustsectionpage{Data and system}
+
+\begin{frame}{Data: FER2013 faces with FERPlus labels}
+\begin{columns}[T]
+\column{0.47\textwidth}
+\small
+\begin{itemize}
+  \item 35,887 \textbf{grayscale 48$\times$48} faces from the web.
+  \item FERPlus: \textbf{10 annotators} per image, 8 emotions.
+  \item Majority rule $\Rightarrow$ 31,412 images: train 25,060, val 3,199, test 3,153.
+  \item Heavily \textbf{imbalanced}: neutral + happiness are 64\% of training; disgust and contempt have 119 images each $\Rightarrow$ we also report macro-F1.
+\end{itemize}
+\column{0.5\textwidth}
+\centering
+\fig{slides_class_counts}{\linewidth}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Labels are votes, and people often disagree}
+\begin{columns}[c]
+\column{0.5\textwidth}
+\centering
+\fig{slides_agreement}{\linewidth}
+\column{0.47\textwidth}
+\small
+\begin{itemize}
+  \item On average the winning emotion gets only \textbf{82\%} of the votes.
+  \item Only \textbf{32\%} of test images have every vote on the same emotion.
+  \item So a ``wrong'' prediction can be one that several annotators also chose. We use this in Question 3.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{The system: from webcam frame to emotion}
+\centering
+\begin{tikzpicture}[node distance=0.45cm, box/.style={draw=hustprimary, line width=0.8pt, rounded corners=2pt, align=center, font=\small, minimum height=1.25cm, text width=2.05cm, fill=white}, ar/.style={-{Latex[length=2mm]}, line width=0.9pt, hustred}]
+\node[box] (a) {Webcam\\frame};
+\node[box, right=of a] (b) {Face detection\\(Haar cascade)};
+\node[box, right=of b] (c) {Crop, gray,\\48$\times$48};
+\node[box, right=of c, fill=hustprimary!10] (d) {Fine-tuned\\model (ViT)};
+\node[box, right=of d] (e) {8 probabilities\\+ Grad-CAM};
+\draw[ar] (a) -- (b); \draw[ar] (b) -- (c); \draw[ar] (c) -- (d); \draw[ar] (d) -- (e);
+\end{tikzpicture}
+
+\vspace{10pt}
+\small
+\begin{columns}[T]
+\column{0.48\textwidth}
+\begin{itemize}
+  \item Every model sees the same gray face; pretrained models get it copied to 3 channels and upscaled (128 or 224 px).
+  \item The demo uses exactly the training preprocessing.
+\end{itemize}
+\column{0.48\textwidth}
+\begin{itemize}
+  \item Live: switch models with a key, overlay Grad-CAM.
+  \item A gallery mode runs the same pipeline on test images (no camera needed).
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{How the model learns, and why pretraining is not plug-and-play}
+\begin{columns}[T]
+\column{0.44\textwidth}
+\small
+\begin{itemize}
+  \item Predict 8 probabilities, compare with the label (cross-entropy), update all weights by gradient descent (AdamW).
+  \item ImageNet models know shapes, \textbf{not emotions}: a new 8-class head, then \textbf{every} weight is fine-tuned.
+  \item \textbf{Fair protocol:} same augmentation, 30-epoch budget, early stopping; only the learning rate is tuned on validation; 3 seeds; test used once.
+\end{itemize}
+\column{0.54\textwidth}
+\centering
+\fig{slides_learning_levels}{\linewidth}\\[-2pt]
+{\scriptsize\color{mut} Test accuracy, mean $\pm$ std of 3 seeds. Using CLIP with no training reaches only 43\%.}
+\end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------ 3. Results
+\hustsectionpage{Results}
+
+\begin{frame}{Q1 \textbullet{} Which model should the system use?}
+\begin{columns}[T]
+\column{0.56\textwidth}
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Model & Accuracy & Macro-F1 & Params \\
+\midrule
+CLIP zero-shot & 43.0 & 33.8 & -- \\
+CLIP probe & 84.0 & 62.1 & -- \\
+CNN (scratch) & 86.2 $\pm$ 0.4 & 70.8 & 4.7M \\
+ResNet-18 & 87.4 $\pm$ 0.3 & 74.6 & 11.2M \\
+ConvNeXt-T & 87.9 $\pm$ 0.8 & 75.7 & 27.8M \\
+\color{hustred}\bfseries ViT-S/16 & \color{hustred}\bfseries 88.8 $\pm$ 0.5 & \color{hustred}\bfseries 76.6 & 21.7M \\
+\bottomrule
+\end{tabular}
+
+\vspace{4pt}
+{\scriptsize\color{mut} ViT better than CNN in 9/9 seed pairs, ResNet-18 in 7/9, ConvNeXt-T in only 4/9 (McNemar, $p<0.05$).}
+\column{0.42\textwidth}
+\small
+\begin{itemize}
+  \item Learning is essential: 43\% $\rightarrow$ 84--89\%.
+  \item Fine-tuned pretrained models beat the scratch CNN, most clearly in \textbf{macro-F1} (+5.9): the rare classes.
+  \item ViT-S/16 is used in the demo.
+\end{itemize}
+\take{small gaps ($<$1 point) depend on the training recipe: with hand-picked recipes the CNN ranked above ResNet-18.}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Q2 \textbullet{} How many labelled images are needed?}
+\begin{columns}[c]
+\column{0.58\textwidth}
+\centering
+\fig{rq2_data_efficiency}{\linewidth}
+\column{0.4\textwidth}
+\small
+\begin{itemize}
+  \item With \textbf{1\%} of labels ($\approx$250 images): CLIP probe 76.1\%, ResNet-18 62.6\%, CNN 54.4\%.
+  \item The gap closes with more data: ResNet-18 over CNN is +8.2 points at 1\%, +1.3 at 100\%.
+  \item The CLIP probe is best up to 25\% of labels.
+\end{itemize}
+\take{the less data you have, the more pretraining matters.}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Q3 \textbullet{} Which emotions are easy, which are hard?}
+\centering
+\fig{slides_per_class}{0.74\linewidth}
+
+\small
+\textbf{Easy:} happiness (F1 95), neutral, surprise (89). \textbf{Hard:} sadness (78), fear, disgust, contempt.\\
+Rare classes: \textbf{high precision, low recall}: the model rarely predicts contempt, but is usually right when it does.
+\end{frame}
+
+\begin{frame}{Q3 \textbullet{} The model errs where people disagree}
+\begin{columns}[c]
+\column{0.6\textwidth}
+\centering
+\fig{rq3_confusions}{\linewidth}
+\column{0.38\textwidth}
+\small
+\begin{itemize}
+  \item Model and human confusions correlate: Spearman $\rho$ = 0.71--0.85 (ViT highest).
+  \item Shared confusions: sadness$\to$neutral, fear$\to$surprise.
+  \item 84\% of ViT errors have at least one annotator who chose the same answer: most errors are \textbf{ambiguous faces}.
+  \item On images with $\geq$90\% agreement, accuracy is 96.3--98.5\%.
+  \item Rare classes: the model exaggerates human confusion (contempt$\to$neutral 35\% vs.\ 12\%).
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Q4 \textbullet{} What does the model look at?}
+\centering
+\fig{rq4_mean_cams}{0.56\linewidth}
+
+\small
+\begin{tabular}{@{}lll@{}}
+Happiness $\to$ \textbf{mouth} (smile) & Surprise $\to$ \textbf{eyes} (wide open) & Disgust $\to$ \textbf{nose} (wrinkle) \\
+\end{tabular}
+
+{\scriptsize\color{mut} Matches the facial action units of FACS. ViT spreads its evidence more evenly. Grad-CAM on the penultimate stage; conclusions depend on the layer.}
+\end{frame}
+
+\begin{frame}{Q5 \textbullet{} Is it fast enough for real time?}
+\begin{columns}[c]
+\column{0.6\textwidth}
+\centering
+\small
+\tab{rq5_speed}
+
+\vspace{3pt}
+{\scriptsize\color{mut} One face per frame, batch 1, Apple M2 laptop; fps include face detection (4.7 ms per 640$\times$480 frame).}
+\column{0.38\textwidth}
+\small
+\begin{itemize}
+  \item ViT-S/16: about \textbf{62 fps} on the laptop GPU, 32 fps on CPU: real time.
+  \item CNN and ResNet-18: over 85 fps even on CPU.
+  \item ConvNeXt-T is slow on this CPU but fast on its GPU.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Q5 \textbullet{} Does it survive webcam conditions?}
+\begin{columns}[c]
+\column{0.6\textwidth}
+\centering
+\fig{rq5_robustness}{\linewidth}
+\column{0.38\textwidth}
+\small
+\IfFileExists{../results/tables/rq5_robustness.csv}{%
+\input{rq5_robustness_notes.tex}}{\pending{robustness run in progress}}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Q5 \textbullet{} Covering the face: a causal check of Q4}
+\begin{columns}[c]
+\column{0.58\textwidth}
+\centering\small
+\tab{rq5_occlusion}
+
+\vspace{3pt}
+{\scriptsize\color{mut} Recall (\%): clean / eyes covered / mouth covered, mean of three seeds.}
+\column{0.4\textwidth}
+\small
+\begin{itemize}
+  \item \textbf{Happiness} survives covered eyes (90--92\%) but collapses with the mouth covered (5--27\%): the models \emph{need} the smile, as Grad-CAM showed.
+  \item \textbf{Surprise} needs both eyes and mouth (55--66\%).
+  \item \textbf{Disgust, fear} are almost lost with the eye band covered.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Demo}
+\begin{columns}[c]
+\column{0.5\textwidth}
+\small
+\begin{itemize}
+  \item ViT-S/16 on the presentation laptop, on held-out FERPlus test faces (never seen in training).
+  \item \texttt{n}/\texttt{p}: next / previous face; true label vs.\ prediction.
+  \item \texttt{m}: switch model (scratch CNN vs.\ ViT).
+  \item \texttt{g}: show Grad-CAM, where the model looks.
+  \item The same pipeline runs live on a webcam (\texttt{demo/app.py}).
+\end{itemize}
+\column{0.45\textwidth}
+\begin{block}{Run}
+\scriptsize\ttfamily python demo/gallery.py --ferplus-test 5 \\ --checkpoints \\ runs\_fair/final/vit\_small\_frac1\_seed2/best.pt \\ runs\_fair/final/vgg\_cnn\_frac1\_seed1/best.pt
+\end{block}
+\end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------ 4. Conclusion
+\hustsectionpage{Conclusion}
+
+\begin{frame}{What we learned}
+\small
+\begin{enumerate}
+  \item \textbf{Model:} learning is essential; fine-tuned pretrained models are best (ViT-S/16, 88.8\%). Architecture gaps are small and recipe-dependent.
+  \item \textbf{Data:} pretraining matters most when labels are scarce (+8.2 points at 1\%).
+  \item \textbf{Errors:} happiness is easy, sadness and rare emotions are hard; most errors are faces people also disagree on.
+  \item \textbf{Evidence:} models look at the mouth, eyes and nose as FACS describes.
+  \item \textbf{Practice:} real time on a laptop; robust to light and tilt, not to blur, distance or a covered mouth.
+\end{enumerate}
+\vspace{4pt}
+\begin{block}{Limitations and next steps}
+\scriptsize Small grayscale web images; only the learning rate tuned (ResNet-18 and ConvNeXt-T chose the grid's edge); inputs at different resolutions; few test images for disgust (18) and contempt (16); capture conditions simulated, not recorded. Next: train on the vote distribution instead of the majority label, video, fairness across groups.
+\end{block}
+\end{frame}
+
+\hustthankyou
+
+\end{document}

@@ -31,10 +31,18 @@ Lưới ảnh của pilot đã có sẵn: Tín upload `results/pilot/errors/*_ga
 Không phụ thuộc vào kết quả train: ảnh lưu ra là ảnh khuôn mặt gốc, nhãn là phím bấm, không phải dự đoán của model.
 
 ```bash
-.venv/bin/python demo/app.py --checkpoints runs/vgg_cnn_frac1_seed2/best.pt
+.venv/bin/python demo/app.py --checkpoints runs_fair/final/vit_small_frac1_seed2/best.pt
 ```
 
 Bấm `c` để bật chế độ chụp, rồi bấm phím theo biểu cảm **đang diễn**: `0` neutral, `1` happiness, `2` surprise, `3` sadness, `4` anger, `5` disgust, `6` fear, `7` contempt. Ảnh vào `webcam_set/<cảm xúc>/`. Mục tiêu: 4 người × 8 cảm xúc × 10–15 ảnh, đổi góc và ánh sáng. Cần mọi người đồng ý; không đưa lên git. JAFFE bỏ (phải xin cấp phép, không kịp).
+
+Chụp xong, một lệnh làm hết phần còn lại của RQ5 (chạy 12 checkpoint, sinh bảng `rq5.tex`, build lại report):
+
+```bash
+bash scripts/finish_rq5.sh
+```
+
+Phần RQ5 không cần ảnh webcam đã chạy sẵn bằng `scripts/rq5.py`: tốc độ trên laptop (`rq5_speed.tex`) và độ bền khi ảnh tối, chói, mờ, nhiễu, ở xa, nghiêng đầu, che mắt, che miệng (`rq5_robustness.tex`, `rq5_occlusion.tex`, hình `rq5_robustness`).
 
 ## Quy trình train công bằng (thay cho grid đầu)
 

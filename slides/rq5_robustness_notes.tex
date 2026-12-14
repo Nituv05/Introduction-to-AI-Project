@@ -1,0 +1,8 @@
+% Numbers from report/tables/rq5_robustness.tex (mean of three seeds, change vs. clean FERPlus test).
+\begin{itemize}
+  \item \textbf{Tolerated:} dim light, low contrast, 25$^\circ$ head tilt cost only 3--8 points.
+  \item \textbf{Harmful:} blur ($-$14 to $-$22), sensor noise ($-$24 to $-$32), a distant 16\,px face ($-$29 to $-$37), mouth covered ($-$29 to $-$36).
+  \item Pretraining is \textbf{not} uniformly more robust: the scratch CNN loses least under blur and distance; ViT-S/16 under noise, tilt and occlusion.
+\end{itemize}
+\vspace{2pt}
+{\scriptsize\color{mut} In practice: keep the face lit, sharp, close and uncovered.}
