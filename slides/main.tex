@@ -129,35 +129,9 @@
 
 \begin{frame}{Pipeline: from data to a prediction}
 \centering
-\begin{tikzpicture}[
-  node distance=0.3cm,
-  box/.style={draw=hustprimary, line width=0.7pt, rounded corners=2pt, align=center, font=\scriptsize,
-              minimum height=1.6cm, text width=1.98cm, fill=white, inner sep=2pt},
-  shared/.style={box, fill=hustprimary!10},
-  ar/.style={-{Latex[length=1.6mm]}, line width=0.8pt, hustred},
-  lane/.style={font=\small\bfseries, text=hustprimary, anchor=west}]
-% training lane
-\node[lane] at (-1.15, 1.2) {Training (offline, GPU)};
-\node[box] (t1) at (0,0) {\textbf{FER2013}\\ 35,887 faces,\\ 48$\times$48 gray,\\ 10 votes each};
-\node[box, right=of t1] (t2) {\textbf{Majority rule}\\ 31,412 kept:\\ 25,060 train\\ 3,199 val, 3,153 test};
-\node[box, right=of t2] (t3) {\textbf{Augment}\\ crop 80--100\%,\\ flip,\\ rotate $\pm10^\circ$};
-\node[shared, right=of t3] (t4) {\textbf{Preprocess}\\ resize to 48 / 128\\ / 224 px, 1 or 3\\ channels, normalise};
-\node[box, right=of t4] (t5) {\textbf{Train}\\ cross-entropy,\\ AdamW,\\ $\le$30 epochs};
-\node[box, right=of t5] (t6) {\textbf{Select}\\ best epoch\\ on val\\ $\to$ \texttt{best.pt}};
-\foreach \u/\v in {t1/t2,t2/t3,t3/t4,t4/t5,t5/t6} \draw[ar] (\u) -- (\v);
-% inference lane
-\node[lane] at (-1.15, -1.6) {Inference (webcam, \texttt{demo/app.py})};
-\node[box] (i1) at (0,-2.95) {\textbf{Webcam frame}\\ 640$\times$480,\\ colour};
-\node[box, right=of i1] (i2) {\textbf{Detect face}\\ Haar cascade,\\ largest box\\ +10\% margin};
-\node[box, right=of i2] (i3) {\textbf{Crop}\\ square, gray,\\ 48$\times$48\\ (like FER2013)};
-\node[shared, right=of i3] (i4) {\textbf{Preprocess}\\ same as training,\\ no augmentation};
-\node[box, right=of i4] (i5) {\textbf{Model}\\ \texttt{best.pt}\\ $\to$ 8 softmax\\ scores};
-\node[box, right=of i5] (i6) {\textbf{Output}\\ average of 5 frames,\\ top class,\\ Grad-CAM};
-\foreach \u/\v in {i1/i2,i2/i3,i3/i4,i4/i5,i5/i6} \draw[ar] (\u) -- (\v);
-\draw[ar, dashed, hustprimary] (t6.south) |- ++(0,-0.55) -| node[pos=0.25, above, font=\scriptsize, text=hustprimary] {trained weights} (i5.north);
-\end{tikzpicture}
+\arch{pipeline}{\textwidth}
 
-\vspace{6pt}
+\vspace{8pt}
 \small Shaded: the same preprocessing in both lanes. CNN: 48\,px, 1 channel; ResNet-18, ConvNeXt-T: 128\,px; ViT-S/16: 224\,px, gray face copied to 3 channels.
 \end{frame}
 
@@ -173,17 +147,7 @@
 \small
 \renewcommand{\arraystretch}{1.2}
 \centering
-\begin{tabular}{@{}lllccc@{}}
-\toprule
-Model & Type & Initialisation & Input & Params & Grad-CAM map \\
-\midrule
-CNN & 4 VGG-style blocks & random & $48^2\times1$ & 4.7M & $12\times12$ \\
-ResNet-18 & CNN, residual blocks & ImageNet-1k & $128^2\times3$ & 11.2M & $8\times8$ \\
-ConvNeXt-T & modernised CNN & ImageNet-1k & $128^2\times3$ & 27.8M & $8\times8$ \\
-ViT-S/16 & Transformer, 196 patches & ImageNet-21k $\to$ 1k & $224^2\times3$ & 21.7M & $14\times14$ \\
-CLIP ViT-B/32 & image--text model & image--text pairs & $224^2\times3$ & frozen & -- \\
-\bottomrule
-\end{tabular}
+\tab{models}
 
 \vspace{8pt}
 \begin{block}{What this comparison can and cannot show}

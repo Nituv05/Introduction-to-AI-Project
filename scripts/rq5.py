@@ -247,8 +247,10 @@ def tables(args) -> None:
             table[f"{d.upper()} fps"] = [f"{sub.loc[m, 'fps_end_to_end']:.0f}" for m in A.ordered(s.model)]
         machine = (out / "rq5" / "speed_machine.txt").read_text().splitlines()[0].removeprefix("cpu: ")
         A.write_latex(table, tex / "rq5_speed.tex",
-                      f"Time per face (model only, batch 1) and end-to-end frames per second including "
-                      f"face detection ({s.detect_ms.iloc[0]:.1f} ms per 640$\\times$480 frame), on a laptop ({machine}).",
+                      f"Time per face (model only, batch 1; mean of 100 runs after 20 warm-up runs) and estimated frames per "
+                      f"second, $1000/(t_{{\\mathrm{{detect}}}}+t_{{\\mathrm{{model}}}})$ with face detection "
+                      f"{s.detect_ms.iloc[0]:.1f} ms per 640$\\times$480 frame, on a laptop ({machine}); "
+                      "camera capture, drawing and Grad-CAM are not included.",
                       "tab:rq5speed")
     external(args)
 

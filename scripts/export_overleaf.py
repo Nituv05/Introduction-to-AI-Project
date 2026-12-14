@@ -3,8 +3,7 @@
     python scripts/export_overleaf.py ~/Desktop/FER_Overleaf
 
 Every ../ path of report/main.tex and slides/main.tex is rewritten to a local folder
-(figures/, tables/), so each folder compiles on its own: the report with pdfLaTeX, the
-slides with XeLaTeX. The output contains face figures (results/figures/faces_*): keep it
+(figures/, tables/), so each folder compiles on its own with XeLaTeX. The output contains face figures (results/figures/faces_*): keep it
 out of public repositories.
 """
 
@@ -16,7 +15,7 @@ import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ARCH = ["arch_cnn", "arch_resnet", "arch_convnext", "arch_vit", "regimes"]
+ARCH = ["arch_cnn", "arch_resnet", "arch_convnext", "arch_vit", "regimes", "pipeline"]
 
 
 def used(tex: str, macro: str) -> set[str]:
@@ -39,15 +38,20 @@ def report(out: Path) -> None:
     tex = (src / "main.tex").read_text()
     tex = tex.replace(r"\IfFileExists{../results/figures/#1.pdf}{\includegraphics[width=#2]{../results/figures/#1.pdf}}",
                       r"\IfFileExists{figures/#1.pdf}{\includegraphics[width=#2]{figures/#1.pdf}}")
+    tex = tex.replace(r"\IfFileExists{../results/figures/#1.png}{\includegraphics[width=#2]{../results/figures/#1.png}}",
+                      r"\IfFileExists{figures/#1.png}{\includegraphics[width=#2]{figures/#1.png}}")
+    tex = re.sub(r"^% Build:.*$", "% Overleaf: compiler XeLaTeX, main document main.tex.", tex, count=1, flags=re.M)
     check_local(tex, "report")
     out.mkdir(parents=True, exist_ok=True)
     (out / "main.tex").write_text(tex)
-    for f in ["refs.bib", "icml2025.sty", "icml2025.bst"]:
-        copy(src / f, out / f)
+    copy(src / "refs.bib", out / "refs.bib")
+    copy(src / "figures" / "hust_logo.png", out / "figures" / "hust_logo.png")
     for f in sorted((src / "tables").glob("*.tex")):
         copy(f, out / "tables" / f.name)
     for name in used(tex, "figfile"):
         copy(ROOT / "results" / "figures" / f"{name}.pdf", out / "figures" / f"{name}.pdf")
+    for name in used(tex, "imgfile"):
+        copy(ROOT / "results" / "figures" / f"{name}.png", out / "figures" / f"{name}.png")
     for name in ARCH:
         copy(src / "figures" / f"{name}.pdf", out / "figures" / f"{name}.pdf")
         copy(src / "figures" / f"{name}.tex", out / "figures" / "tikz_src" / f"{name}.tex")
@@ -96,7 +100,7 @@ def main() -> None:
             shutil.rmtree(out / part)
     report(out / "report")
     slides(out / "slides")
-    print(f"wrote {out}/report (pdfLaTeX) and {out}/slides (XeLaTeX)")
+    print(f"wrote {out}/report and {out}/slides (both XeLaTeX)")
 
 
 if __name__ == "__main__":

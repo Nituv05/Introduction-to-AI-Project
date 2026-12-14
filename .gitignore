@@ -57,6 +57,8 @@ slides/main.pdf
 # report build (latexmk) and face-derived images
 report/*.fls
 report/*.fdb_latexmk
+report/*.toc
+report/*.xdv
 results/rq5/conditions_strip.png
 results/demo/
 report/figures/*.aux
