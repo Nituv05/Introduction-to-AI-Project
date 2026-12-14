@@ -86,7 +86,7 @@ We build the system from standard models and study \textbf{how and why} they wor
 \color{hustred}\bfseries 2 & How many labelled images are needed? & Retrain with 1, 5, 10, 25, 100\% of labels \\
 \color{hustred}\bfseries 3 & Which emotions are easy or hard, and why? & Per-class results; compare errors with 10 human votes per image \\
 \color{hustred}\bfseries 4 & What does the model look at? & Grad-CAM heat on eyes, brows, nose, mouth \\
-\color{hustred}\bfseries 5 & Does it work in practice? & Speed, simulated webcam conditions, covering the face \\
+\color{hustred}\bfseries 5 & Does it work in practice? & Speed, webcam conditions, covering the face, new faces \\
 \bottomrule
 \end{tabular}
 \end{frame}
@@ -304,20 +304,38 @@ Happiness $\to$ \textbf{mouth} (smile) & Surprise $\to$ \textbf{eyes} (wide open
 \end{columns}
 \end{frame}
 
-\begin{frame}{Demo}
+\begin{frame}{Q5 \textbullet{} Completely new faces (AI-generated)}
 \begin{columns}[c]
-\column{0.5\textwidth}
+\column{0.56\textwidth}
+\centering\small
+\tab{rq5_ffer_per_class}
+
+\vspace{3pt}
+{\scriptsize\color{mut} Recall (\%) per emotion on 17{,}936 synthetic FFER faces (Stable Diffusion, CC BY 4.0), mean of three seeds.}
+\column{0.42\textwidth}
 \small
 \begin{itemize}
-  \item ViT-S/16 on the presentation laptop, on held-out FERPlus test faces (never seen in training).
-  \item \texttt{n}/\texttt{p}: next / previous face; true label vs.\ prediction.
-  \item \texttt{m}: switch model (scratch CNN vs.\ ViT).
-  \item \texttt{g}: show Grad-CAM, where the model looks.
+  \item Accuracy drops from 86--89\% to \textbf{45--49\%}; pretraining no longer helps (ViT 45.3, CNN 46.3).
+  \item Strong cues survive: happiness 93--95\%, anger 71--77\%.
+  \item Subtle emotions \textbf{fall back to neutral}: 64\% of sad and 55\% of fearful faces.
+  \item Part is label noise: generated expressions are mild and unchecked by people.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Demo}
+\begin{columns}[c]
+\column{0.52\textwidth}
+\small
+\begin{itemize}
+  \item One page in the browser, no camera needed: real FERPlus test faces and AI-generated faces, never seen in training.
+  \item For each face: correct answer, the model's answer and confidence, and the scratch CNN for comparison.
+  \item Switch on \textbf{where the model looks} (Grad-CAM) and \textbf{only mistakes}.
   \item The same pipeline runs live on a webcam (\texttt{demo/app.py}).
 \end{itemize}
-\column{0.45\textwidth}
-\begin{block}{Run}
-\scriptsize\ttfamily python demo/gallery.py --ferplus-test 5 \\ --checkpoints \\ runs\_fair/final/vit\_small\_frac1\_seed2/best.pt \\ runs\_fair/final/vgg\_cnn\_frac1\_seed1/best.pt
+\column{0.44\textwidth}
+\begin{block}{Build the page}
+\scriptsize\ttfamily python demo/export\_html.py \\ --ferplus-test 5 --images data/external/ffer\_faces \\ --checkpoints vit\_small.../best.pt vgg\_cnn.../best.pt \\ $\rightarrow$ results/demo/demo.html
 \end{block}
 \end{columns}
 \end{frame}
@@ -332,7 +350,7 @@ Happiness $\to$ \textbf{mouth} (smile) & Surprise $\to$ \textbf{eyes} (wide open
   \item \textbf{Data:} pretraining matters most when labels are scarce (+8.2 points at 1\%).
   \item \textbf{Errors:} happiness is easy, sadness and rare emotions are hard; most errors are faces people also disagree on.
   \item \textbf{Evidence:} models look at the mouth, eyes and nose as FACS describes.
-  \item \textbf{Practice:} real time on a laptop; robust to light and tilt, not to blur, distance or a covered mouth.
+  \item \textbf{Practice:} real time on a laptop; robust to light and tilt, not to blur, distance or a covered mouth; on new (synthetic) faces 45--49\%, subtle emotions fall back to neutral.
 \end{enumerate}
 \vspace{4pt}
 \begin{block}{Limitations and next steps}

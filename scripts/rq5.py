@@ -44,6 +44,9 @@ from fer.models.factory import load_checkpoint  # noqa: E402
 TRAINED = ["vgg_cnn", "resnet18", "convnext_tiny", "vit_small"]
 
 
+DATASET_NAMES = {"ffer": "synthetic faces (FFER)", "webcam": "our webcam set"}
+
+
 def checkpoints(runs: Path, seeds=(0, 1, 2)) -> list[tuple[str, int, Path]]:
     out = []
     for m in TRAINED:
@@ -247,6 +250,42 @@ def tables(args) -> None:
                       f"Time per face (model only, batch 1) and end-to-end frames per second including "
                       f"face detection ({s.detect_ms.iloc[0]:.1f} ms per 640$\\times$480 frame), on a laptop ({machine}).",
                       "tab:rq5speed")
+    external(args)
+
+
+def external(args) -> None:
+    """Per-emotion recall and prediction share on external datasets (fer.evaluate --external)."""
+    import json
+
+    rows = []
+    for f in sorted(args.runs.glob("*_frac1_seed*/external_*.json")):
+        model, seed = f.parent.name.split("_frac1_seed")
+        cm = np.asarray(json.loads(f.read_text())["confusion_matrix"], dtype=float)
+        dataset = f.stem.removeprefix("external_")
+        for k, c in enumerate(CLASSES):
+            if cm[k].sum() == 0:
+                continue
+            rows.append({"model": model, "seed": int(seed), "dataset": dataset, "emotion": c,
+                         "recall": cm[k, k] / cm[k].sum(), "pred_share": cm[:, k].sum() / cm.sum(),
+                         "true_share": cm[k].sum() / cm.sum(), "to_neutral": cm[k, 0] / cm[k].sum()})
+    if not rows:
+        return
+    df = pd.DataFrame(rows)
+    g = df.groupby(["dataset", "model", "emotion"]).mean(numeric_only=True).reset_index()
+    g.to_csv(args.out / "tables" / "rq5_external_per_class.csv", index=False)
+    for d in sorted(g.dataset.unique()):
+        sub = g[g.dataset == d]
+        emos = [c for c in CLASSES if c in set(sub.emotion)]
+        table = pd.DataFrame({"Emotion": [c.capitalize() for c in emos]})
+        for m in A.ordered(sub.model):
+            r = sub[sub.model == m].set_index("emotion")
+            table[A.LABELS[m]] = [f"{r.loc[c, 'recall'] * 100:.0f}" for c in emos]
+        vit = sub[sub.model == "vit_small"].set_index("emotion") if "vit_small" in set(sub.model) else None
+        if vit is not None:
+            table[r"ViT $\to$ neutral"] = ["--" if c == "neutral" else f"{vit.loc[c, 'to_neutral'] * 100:.0f}" for c in emos]
+        A.write_latex(table, args.tex / f"rq5_{d}_per_class.tex",
+                      f"Recall (\%) per emotion on {DATASET_NAMES.get(d, d)}, mean of three seeds; last column: "
+                      "share of images ViT-S/16 predicts as neutral.", f"tab:rq5{d}")
 
 
 def main() -> None:

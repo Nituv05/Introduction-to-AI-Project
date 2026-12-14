@@ -387,13 +387,15 @@ def rq5(runs_dir: Path, out: Path, tex: Path, runs: pd.DataFrame | None = None) 
     if runs is not None and not runs.empty:
         test = runs[(runs.split == "test") & (runs.fraction == 1.0)].groupby("model").accuracy.agg(["mean", "std"])
         table["FERPlus test"] = [pm(test.loc[m, "mean"], test.loc[m, "std"]) if m in test.index else "--" for m in ordered(g.model)]
+    short = {"ffer": "FFER", "webcam": "Webcam"}
     for d in sorted(g.dataset.unique()):
         sub = g[g.dataset == d].set_index("model")
         n = int(sub.n.iloc[0])
-        table[f"{d.capitalize()} acc."] = [pm(sub.loc[m, "mean"], sub.loc[m, "std"]) if m in sub.index else "--" for m in ordered(g.model)]
-        table[f"{d.capitalize()} F1"] = [f"{sub.loc[m, 'f1'] * 100:.1f}" if m in sub.index else "--" for m in ordered(g.model)]
+        table[f"{short.get(d, d.capitalize())} acc."] = [pm(sub.loc[m, "mean"], sub.loc[m, "std"]) if m in sub.index else "--" for m in ordered(g.model)]
+        table[f"{short.get(d, d.capitalize())} F1"] = [f"{sub.loc[m, 'f1'] * 100:.1f}" if m in sub.index else "--" for m in ordered(g.model)]
         print(f"RQ5: {d}: {n} images")
-    sizes = ", ".join(f"{d} {int(g[g.dataset == d].n.iloc[0])} images" for d in sorted(g.dataset.unique()))
+    names = {"ffer": "synthetic FFER faces", "webcam": "webcam set"}
+    sizes = ", ".join(f"{names.get(d, d)}: {int(g[g.dataset == d].n.iloc[0]):,} images" for d in sorted(g.dataset.unique()))
     write_latex(table, tex / "rq5.tex",
                 f"Accuracy and macro-F1 over the classes present (\\%) on data not seen in training ({sizes}), "
                 "next to the FERPlus test accuracy; mean of three seeds.", "tab:rq5")

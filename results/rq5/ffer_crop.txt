@@ -1,0 +1,9 @@
+Face detection on the synthetic FFER set (scripts/crop_faces.py data/external/ffer data/external/ffer_faces)
+Anger 2421/3005
+Disgust 2726/3006
+Fear 2659/3015
+Happy 2431/3145
+Neutral 2349/2985
+Sad 2738/3010
+Surprised 2612/3009
+total 17936/21175 (84.7%)

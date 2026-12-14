@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Facial emotion recognition: demo</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #fff; --ink: #18202c; --mut: #6b7380; --line: #e2e5ea;
+    --ok: #17874a; --bad: #d03a3a; --acc: #12305c;
+    --neutral: #9aa1ab; --happiness: #f0ad2b; --surprise: #2f9fd8; --sadness: #3b62b8;
+    --anger: #e0473b; --disgust: #4c9a4c; --fear: #a259c4; --contempt: #b9845a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 28px 24px 40px; }
+  h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -.01em; }
+  .lead { color: var(--mut); margin: 4px 0 22px; }
+  .top { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+  .tabs { display: inline-flex; background: #e8ebef; border-radius: 10px; padding: 4px; }
+  .tabs button { border: 0; background: transparent; padding: 8px 16px; border-radius: 7px; font: inherit; font-size: 15px; color: var(--mut); cursor: pointer; }
+  .tabs button.on { background: #fff; color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .score { margin-left: auto; color: var(--mut); font-size: 15px; }
+  .score b { color: var(--ink); font-size: 18px; }
+
+  .stage { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 26px; display: grid; grid-template-columns: 340px 1fr; gap: 34px; }
+  .pic { position: relative; }
+  .pic img.main { width: 340px; height: 340px; border-radius: 12px; display: block; object-fit: cover; }
+  .pic .small { display: flex; gap: 10px; align-items: center; margin-top: 12px; color: var(--mut); font-size: 13.5px; }
+  .pic .small img { width: 56px; height: 56px; border-radius: 6px; image-rendering: pixelated; }
+  .toggle { margin-top: 12px; display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; font-size: 15px; }
+  .switch { width: 42px; height: 24px; background: #cfd4db; border-radius: 12px; position: relative; transition: background .15s; flex: none; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; background: #fff; border-radius: 50%; transition: left .15s; }
+  .toggle.on .switch { background: var(--acc); }
+  .toggle.on .switch::after { left: 21px; }
+
+  .label-k { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--mut); margin-bottom: 4px; }
+  .truth { font-size: 22px; font-weight: 600; margin-bottom: 22px; display: flex; align-items: center; gap: 10px; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; flex: none; }
+  .answer { font-size: 34px; font-weight: 750; line-height: 1.1; display: flex; align-items: baseline; gap: 12px; }
+  .answer .conf { font-size: 20px; font-weight: 500; color: var(--mut); }
+  .verdict { display: inline-block; margin: 10px 0 20px; padding: 5px 12px; border-radius: 999px; font-weight: 600; font-size: 15px; }
+  .verdict.ok { background: #e3f4ea; color: var(--ok); }
+  .verdict.bad { background: #fbe6e6; color: var(--bad); }
+  .bars { max-width: 460px; }
+  .row { display: grid; grid-template-columns: 96px 1fr 44px; gap: 10px; align-items: center; margin: 7px 0; font-size: 15px; }
+  .row .track { height: 12px; background: #eef0f3; border-radius: 6px; overflow: hidden; }
+  .row .fill { height: 100%; border-radius: 6px; }
+  .row .pct { text-align: right; color: var(--mut); font-variant-numeric: tabular-nums; }
+  .compare { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--mut); font-size: 15px; }
+  .compare b.ok { color: var(--ok); } .compare b.bad { color: var(--bad); }
+
+  .navrow { display: flex; align-items: center; gap: 12px; margin: 18px 0 12px; }
+  .navrow button { border: 1px solid var(--line); background: #fff; border-radius: 9px; padding: 8px 16px; font: inherit; font-size: 15px; cursor: pointer; }
+  .navrow button:hover { border-color: #b9c0ca; }
+  .navrow .count { color: var(--mut); font-size: 15px; }
+  .navrow label { margin-left: auto; color: var(--mut); font-size: 15px; display: flex; gap: 8px; align-items: center; cursor: pointer; }
+
+  .strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 8px; }
+  .thumb { position: relative; cursor: pointer; border-radius: 8px; overflow: hidden; outline: 3px solid transparent; outline-offset: -3px; }
+  .thumb img { width: 100%; aspect-ratio: 1; display: block; object-fit: cover; }
+  .thumb .mark { position: absolute; right: 4px; bottom: 4px; width: 18px; height: 18px; border-radius: 50%; color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+  .thumb .mark.ok { background: var(--ok); } .thumb .mark.bad { background: var(--bad); }
+  .thumb.cur { outline-color: var(--acc); }
+  .thumb.dim { opacity: .28; }
+  .foot { color: var(--mut); font-size: 13px; margin-top: 22px; }
+  kbd { background: #eceff3; border-radius: 4px; padding: 1px 6px; font-size: 12.5px; }
+  @media (max-width: 820px) { .stage { grid-template-columns: 1fr; } .pic img.main { width: 100%; height: auto; aspect-ratio: 1; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Which emotion is this face showing?</h1>
+  <p class="lead">Faces the model never saw during training. Pick a face, read the model's answer, and switch on <i>where it looks</i>.</p>
+
+  <div class="top">
+    <div class="tabs" id="tabs"></div>
+    <div class="score" id="score"></div>
+  </div>
+
+  <div class="stage" id="stage"></div>
+
+  <div class="navrow">
+    <button onclick="step(-1)">&larr; Previous</button>
+    <button onclick="step(1)">Next &rarr;</button>
+    <span class="count" id="count"></span>
+    <label><input type="checkbox" id="onlyWrong"> Only mistakes</label>
+  </div>
+  <div class="strip" id="strip"></div>
+
+  <p class="foot" id="foot"></p>
+</div>
+
+<script>
+const DATA = /*__DATA__*/null;
+const C = DATA.classes;
+const PRETTY = { vit_small: "ViT-S/16 (pretrained)", vgg_cnn: "CNN trained from scratch", resnet18: "ResNet-18", convnext_tiny: "ConvNeXt-T" };
+const mname = j => PRETTY[DATA.models[j].split(" ")[0]] || DATA.models[j];
+const col = k => `var(--${C[k]})`;
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const st = { ds: 0, i: 0, cam: false, onlyWrong: false };
+const items = () => DATA.datasets[st.ds].items;
+const pred = (it, j = 0) => { const p = it.models[j].probs; return p.indexOf(Math.max(...p)); };
+const ok = (it, j = 0) => pred(it, j) === it.label;
+const order = () => items().map((_, i) => i).filter(i => !st.onlyWrong || !ok(items()[i]));
+
+function tabs() {
+  const el = document.getElementById("tabs");
+  el.innerHTML = "";
+  DATA.datasets.forEach((d, k) => {
+    const b = document.createElement("button");
+    b.textContent = d.name;
+    b.className = k === st.ds ? "on" : "";
+    b.onclick = () => { st.ds = k; st.i = 0; draw(); };
+    el.appendChild(b);
+  });
+  const n = items().length, c = items().filter(it => ok(it)).length;
+  document.getElementById("score").innerHTML = `${mname(0)} gets <b>${c} of ${n}</b> right`;
+}
+
+function stage() {
+  const it = items()[st.i], m = it.models[0], p = pred(it), good = p === it.label;
+  const top = C.map((_, k) => k).sort((a, b) => m.probs[b] - m.probs[a]).slice(0, 4);
+  const bars = top.map(k => `<div class="row"><span>${C[k]}</span><div class="track"><div class="fill" style="width:${(100 * m.probs[k]).toFixed(1)}%;background:${col(k)}"></div></div><span class="pct">${(100 * m.probs[k]).toFixed(0)}%</span></div>`).join("");
+  let compare = "";
+  if (it.models.length > 1) {
+    const q = pred(it, 1);
+    compare = `<div class="compare">For comparison, the ${mname(1)} says <b class="${q === it.label ? "ok" : "bad"}">${C[q]}</b> (${(100 * it.models[1].probs[q]).toFixed(0)}%).</div>`;
+  }
+  document.getElementById("stage").innerHTML = `
+    <div class="pic">
+      <img class="main" src="${st.cam ? m.cam : it.orig}" alt="">
+      <div class="toggle ${st.cam ? "on" : ""}" onclick="st.cam = !st.cam; stage()"><span class="switch"></span>Show where the model looks</div>
+      <div class="small"><img src="${it.input}" alt=""><span>What the model actually receives:<br>48&times;48 pixels, grayscale.</span></div>
+    </div>
+    <div>
+      <div class="label-k">Correct answer</div>
+      <div class="truth"><span class="dot" style="background:${col(it.label)}"></span>${cap(C[it.label])}</div>
+      <div class="label-k">Model's answer &middot; ${mname(0)}</div>
+      <div class="answer"><span style="color:${col(p)}">${cap(C[p])}</span><span class="conf">${(100 * m.probs[p]).toFixed(0)}% sure</span></div>
+      <div class="verdict ${good ? "ok" : "bad"}">${good ? "✓ Correct" : "✗ Wrong"}</div>
+      <div class="bars">${bars}</div>
+      ${compare}
+    </div>`;
+}
+
+function strip() {
+  const el = document.getElementById("strip"), keep = new Set(order());
+  el.innerHTML = "";
+  items().forEach((it, i) => {
+    const d = document.createElement("div");
+    d.className = "thumb" + (i === st.i ? " cur" : "") + (keep.has(i) ? "" : " dim");
+    d.title = `${C[it.label]} → ${C[pred(it)]}`;
+    d.innerHTML = `<img src="${it.orig}" alt=""><span class="mark ${ok(it) ? "ok" : "bad"}">${ok(it) ? "✓" : "✗"}</span>`;
+    d.onclick = () => { st.i = i; draw(); };
+    el.appendChild(d);
+  });
+  const o = order();
+  document.getElementById("count").textContent = `Face ${o.indexOf(st.i) + 1 || "–"} of ${o.length}`;
+}
+
+function draw() {
+  tabs(); stage(); strip();
+  document.getElementById("foot").innerHTML = (DATA.datasets[st.ds].name.includes("FFER")
+    ? "AI-generated faces: The Synthetic Fake Facial Emotion Recognition (FFER) dataset, S. Bobojanov, Mendeley Data V2, doi:10.17632/f7rs6bzkbc.2, CC BY 4.0."
+    : "Real faces from the FERPlus test split (FER2013 images, labels voted by ten people); never used for training or model selection. The page shows the same number of faces for every emotion, so rare, hard emotions (disgust, contempt, fear) count far more here than in the full test set, where ViT-S/16 is right 88.8% of the time.")
+    + " &nbsp; Keys: <kbd>&larr;</kbd> <kbd>&rarr;</kbd> previous / next, <kbd>G</kbd> where the model looks.";
+}
+
+function step(d) {
+  const o = order();
+  if (!o.length) return;
+  const pos = o.indexOf(st.i);
+  st.i = o[pos < 0 ? 0 : (pos + d + o.length) % o.length];
+  draw();
+}
+document.getElementById("onlyWrong").onchange = e => {
+  st.onlyWrong = e.target.checked;
+  const o = order();
+  if (o.length && !o.includes(st.i)) st.i = o[0];
+  draw();
+};
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowRight") step(1);
+  if (e.key === "ArrowLeft") step(-1);
+  if (e.key === "g" || e.key === "G") { st.cam = !st.cam; stage(); }
+});
+draw();
+</script>
+</body>
+</html>

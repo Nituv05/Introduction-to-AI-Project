@@ -1,0 +1,20 @@
+\begin{table}[t]
+\centering\small
+\caption{Recall (\%) per emotion on synthetic faces (FFER), mean of three seeds; last column: share of images ViT-S/16 predicts as neutral.}
+\label{tab:rq5ffer}
+\begin{adjustbox}{max width=\columnwidth}
+\begin{tabular}{lccccc}
+\toprule
+Emotion & CNN (scratch) & ResNet-18 & ConvNeXt-T & ViT-S/16 & ViT $\to$ neutral \\
+\midrule
+Neutral & 72 & 71 & 74 & 70 & -- \\
+Happiness & 93 & 95 & 95 & 95 & 5 \\
+Surprise & 53 & 50 & 46 & 45 & 49 \\
+Sadness & 25 & 27 & 35 & 32 & 64 \\
+Anger & 74 & 71 & 77 & 73 & 21 \\
+Disgust & 0 & 4 & 9 & 5 & 40 \\
+Fear & 18 & 9 & 21 & 9 & 55 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}

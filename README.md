@@ -89,6 +89,24 @@ labelled crop) · `s` screenshot · `q` quit. `--video file.mp4` replays a
 recording as a backup for the live presentation. On macOS, allow camera access
 for your terminal app.
 
+**Without a camera** (presentation backup): build one self-contained HTML page
+showing held-out FERPlus test faces and synthetic FFER faces, each with the
+correct answer, the model's answer, its probabilities and Grad-CAM.
+
+```bash
+# optional: synthetic faces, Mendeley Data doi:10.17632/f7rs6bzkbc.2 (CC BY 4.0), unzipped to data/external/ffer
+python scripts/crop_faces.py data/external/ffer data/external/ffer_faces   # same face crop as the webcam demo
+python demo/export_html.py --ferplus-test 5 --images data/external/ffer_faces --per-class 8 \
+    --checkpoints runs_fair/final/vit_small_frac1_seed2/best.pt runs_fair/final/vgg_cnn_frac1_seed1/best.pt
+open results/demo/demo.html
+```
+
+The page embeds face images: it stays in `results/demo/` (git-ignored); do not
+publish it. `demo/gallery.py` shows the same faces in an OpenCV window.
+To evaluate all checkpoints on the synthetic faces (RQ5, new faces):
+`PYTHONPATH=src python -m fer.evaluate --runs runs_paper/*_frac1_seed? --external ffer=data/external/ffer_faces`,
+then `python scripts/analyze.py --runs runs_paper && python scripts/rq5.py tables`.
+
 ## Repository layout
 
 ```
@@ -104,7 +122,7 @@ src/fer/
   results.py        run directory format and loaders
 scripts/            data download, grid runner, external-set preparation, analysis
 notebooks/          Kaggle training notebook
-demo/app.py         webcam demo
+demo/app.py         webcam demo; gallery.py / export_html.py: demo on images
 report/             paper (LaTeX), slides, generated tables
 docs/PLAN.md        plan and scope; docs/TASKS.md: per-member tasks
 ```
