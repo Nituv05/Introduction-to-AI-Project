@@ -1,0 +1,18 @@
+\begin{table}[t]
+\centering\small
+\caption{Misclassified test images by the number of the 10 annotators who chose the model's (wrong) answer (\% of errors; mean of three seeds; errors per seed in the second column).}
+\label{tab:rq3support}
+\begin{adjustbox}{max width=\columnwidth}
+\begin{tabular}{lccccc}
+\toprule
+Model & Errors & 0 votes & 1 vote & 2 votes & $\geq$3 votes \\
+\midrule
+CNN (scratch) & 436 & 21 & 22 & 20 & 38 \\
+ResNet-18 & 396 & 20 & 21 & 21 & 38 \\
+ConvNeXt-T & 381 & 20 & 22 & 20 & 38 \\
+ViT-S/16 & 352 & 16 & 21 & 22 & 41 \\
+CLIP probe & 504 & 23 & 24 & 17 & 36 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}

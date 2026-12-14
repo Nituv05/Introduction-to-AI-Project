@@ -124,6 +124,7 @@ scripts/            data download, grid runner, external-set preparation, analys
 notebooks/          Kaggle training notebook
 demo/app.py         webcam demo; gallery.py / export_html.py: demo on images
 report/figures/     TikZ architecture diagrams (bash scripts/build_figures.sh)
+scripts/face_figures.py  slide figures with faces (git-ignored: results/figures/faces_*)
 report/             paper (LaTeX), slides, generated tables
 docs/PLAN.md        plan and scope; docs/TASKS.md: per-member tasks
 ```

@@ -26,11 +26,13 @@
 \setbeamertemplate{caption}{\insertcaption}
 
 \newcommand{\take}[1]{\par\vspace{4pt}{\color{hustred}\bfseries Takeaway:}~#1}
-\newcommand{\fig}[2]{\IfFileExists{../results/figures/#1.pdf}{\includegraphics[width=#2]{#1.pdf}}{\fbox{\parbox{#2}{\centering\color{hustred}[run scripts to create \detokenize{#1}]}}}}
+\newcommand{\fig}[2]{\IfFileExists{../results/figures/#1.pdf}{\includegraphics[width=#2]{#1.pdf}}{\fbox{\parbox{#2}{\centering\color{hustred}[run scripts/analyze.py, slide\_figures.py or face\_figures.py: \detokenize{#1}]}}}}
 \newcommand{\tab}[1]{\IfFileExists{../report/tables/#1.tex}{{\renewenvironment{table}[1][]{}{}\renewcommand{\caption}[1]{}\renewcommand{\label}[1]{}\input{../report/tables/#1.tex}}}{{\color{hustred}[run scripts to create \detokenize{#1}]}}}
 \DeclareMathOperator*{\argmax}{arg\,max}
 \DeclareMathOperator{\softmax}{softmax}
 \newcommand{\arch}[2]{\IfFileExists{../report/figures/#1.pdf}{\includegraphics[width=#2]{../report/figures/#1.pdf}}{{\color{hustred}[compile report/figures/\detokenize{#1}.tex]}}}
+\newcommand{\img}[2]{\IfFileExists{../results/figures/#1.png}{\includegraphics[width=#2]{#1.png}}{\fbox{\parbox{#2}{\centering\color{hustred}[run scripts/face\_figures.py: \detokenize{#1}]}}}}
+\newcommand{\smallnote}[1]{{\scriptsize\color{mut}#1\par}}
 \newcommand{\pending}[1]{{\color{hustred}\bfseries [#1]}}
 
 \title{Real-Time Facial Emotion Recognition with Transfer Learning}
@@ -60,42 +62,45 @@
 
 \mytitlepage
 
-% ------------------------------------------------------------------ 1. Motivation
-\begin{frame}{Motivation: which emotion is this person showing?}
+% ================================================================== Introduction
+\begin{frame}{Motivation: which expression does each face show?}
+\centering
+\fig{faces_classes}{0.97\textwidth}
+
+\vspace{6pt}
 \begin{columns}[T]
 \column{0.55\textwidth}
+\small
 \begin{itemize}
-  \item Machines that react to people need to read facial expressions: online classes, assistants, accessibility tools.
-  \item \textbf{Our goal:} a system that looks at a webcam and says which of 8 emotions a face displays, \textbf{in real time}.
-  \item Building it raises practical questions a single accuracy number does not answer.
+  \item Facial expression recognition can support some interactive applications: online classes, assistants, accessibility tools.
+  \item \textbf{Goal:} a system that reads a webcam and outputs which of eight facial expression categories best matches the detected face, \textbf{in real time}.
+  \item Not every face is this clear: labels come from 10 people, who often disagree.
 \end{itemize}
-\vspace{6pt}
-{\small\color{mut} We recognise the expression a face \emph{displays}, as labelled by people, not what the person feels inside (Barrett et al., 2019).}
 \column{0.42\textwidth}
-\begin{block}{What we do \emph{not} claim}
-\small We do not invent a new architecture or chase the state of the art.\\[3pt]
-We build the system from standard models and study \textbf{how and why} they work, where they fail, and whether they hold up in practice.
+\begin{block}{Scope}
+\small We do not propose a new architecture. We build the system from standard models and study how they behave, where they fail, and how they hold up under tested conditions.
 \end{block}
+\smallnote{We classify the expression a face \emph{displays}, as labelled by people, not the emotion a person feels (Barrett et al., 2019).}
 \end{columns}
 \end{frame}
 
 \begin{frame}{Five questions, in the order a builder would ask them}
-\renewcommand{\arraystretch}{1.25}
+\renewcommand{\arraystretch}{1.3}
 \small
-\begin{tabular}{@{}p{0.5cm}p{6.4cm}p{6.6cm}@{}}
+\begin{tabular}{@{}p{0.5cm}p{5.2cm}p{5.4cm}p{2.3cm}@{}}
 \toprule
-& \textbf{Question} & \textbf{How we answer it} \\
+& \textbf{Question} & \textbf{How we answer it} & \textbf{Slides} \\
 \midrule
-\color{hustred}\bfseries 1 & Which model should the system use? & No training, a linear layer, training from scratch, fine-tuning \\
-\color{hustred}\bfseries 2 & How many labelled images are needed? & Retrain with 1, 5, 10, 25, 100\% of labels \\
-\color{hustred}\bfseries 3 & Which emotions are easy or hard, and why? & Per-class results; compare errors with 10 human votes per image \\
-\color{hustred}\bfseries 4 & What does the model look at? & Grad-CAM heat on eyes, brows, nose, mouth \\
-\color{hustred}\bfseries 5 & Does it work in practice? & Speed, webcam conditions, covering the face, new faces \\
+\color{hustred}\bfseries 1 & Which model should the system use? & Zero-shot, linear probe, scratch training, fine-tuning & Method, Q1 \\
+\color{hustred}\bfseries 2 & How many labelled images are needed? & Retrain on 1, 5, 10, 25, 100\% of labels & Q2 \\
+\color{hustred}\bfseries 3 & Which expressions are hard, and why? & Per-class scores; errors vs.\ the 10 human votes & Q3 \\
+\color{hustred}\bfseries 4 & Which face regions does the model use? & Grad-CAM, heat density $\delta$ per region & Q4 \\
+\color{hustred}\bfseries 5 & Does it work in practice? & Speed, simulated webcam conditions, occlusion, another dataset & Q5, Demo \\
 \bottomrule
 \end{tabular}
 \end{frame}
 
-% ------------------------------------------------------------------ 2. Data and system
+% ================================================================== Problem and method
 \hustsectionpage{Problem and method}
 
 \begin{frame}{Data: FER2013 faces with FERPlus labels}
@@ -104,14 +109,31 @@ We build the system from standard models and study \textbf{how and why} they wor
 \small
 \begin{itemize}
   \item 35,887 \textbf{grayscale 48$\times$48} faces from the web.
-  \item FERPlus: \textbf{10 annotators} per image, 8 emotions.
-  \item Majority rule $\Rightarrow$ 31,412 images: train 25,060, val 3,199, test 3,153.
-  \item Heavily \textbf{imbalanced}: neutral + happiness are 64\% of training; disgust and contempt have 119 images each $\Rightarrow$ we also report macro-F1.
+  \item FERPlus: \textbf{10 annotators} per image; 8 expressions plus \emph{unknown} and \emph{not a face}.
+  \item Majority rule (next slide) keeps 31,412 images: train 25,060, val 3,199, test 3,153.
+  \item Heavily \textbf{imbalanced}: neutral + happiness are 64\% of training; disgust and contempt have 119 training images each $\Rightarrow$ we also report \textbf{macro-F1}.
 \end{itemize}
 \column{0.5\textwidth}
 \centering
 \fig{slides_class_counts}{\linewidth}
 \end{columns}
+\end{frame}
+
+\begin{frame}{How one label is made from 10 votes (FERPlus majority rule)}
+\centering
+\fig{faces_majority}{0.7\textwidth}
+
+\vspace{2pt}
+\small
+\begin{columns}[T]
+\column{0.31\textwidth}
+\textbf{1.} Remove every category that got only \textbf{one} vote (gray bars).
+\column{0.33\textwidth}
+\textbf{2.} Take the category with the most remaining votes. Drop the image on a tie, or if it is \emph{unknown} / \emph{not a face}.
+\column{0.33\textwidth}
+\textbf{3.} Keep the image only if that category has \textbf{more than half} of the remaining votes: $\tilde v_{y} > \tfrac12 \sum_j \tilde v_j$.
+\end{columns}
+\smallnote{Three real FER2013 rows; the rule is \texttt{ferplus\_label} in our code. $\tilde v_j$: votes for category $j$ after step 1.}
 \end{frame}
 
 \begin{frame}{Labels are votes, and people often disagree}
@@ -122,157 +144,112 @@ We build the system from standard models and study \textbf{how and why} they wor
 \column{0.47\textwidth}
 \small
 \begin{itemize}
-  \item On average the winning emotion gets only \textbf{82\%} of the votes.
-  \item Only \textbf{32\%} of test images have every vote on the same emotion.
-  \item So a ``wrong'' prediction can be one that several annotators also chose. We use this in Question 3.
+  \item \textbf{Agreement} of an image = votes for its label $\div$ all votes for the 8 expressions (single votes included; \emph{unknown} and \emph{not a face} excluded).
+  \item Mean agreement on the label: \textbf{82\%}. Only \textbf{32\%} of test images are unanimous.
+  \item So a prediction that differs from the label may match what some annotators chose. We test this in Q3.
 \end{itemize}
 \end{columns}
 \end{frame}
 
 \begin{frame}{Problem formulation}
 \begin{columns}[T]
-\column{0.52\textwidth}
+\column{0.5\textwidth}
 \small
 \begin{itemize}
   \item \textbf{Input:} a face crop $x$, $48{\times}48$ grayscale.
-  \item \textbf{Output:} probabilities over $K=8$ emotions; prediction $\hat y=\arg\max_k f_\theta(x)_k$.
-  \item \textbf{Label} from 10 votes (FERPlus majority rule):
+  \item \textbf{Output:} scores over $K=8$ categories; prediction $\hat y=\arg\max_k f_\theta(x)_k$.
+  \item \textbf{Target:} the majority label $y$ of the previous slides.
+  \item \textbf{Metrics:} accuracy and macro-F1 (each class counts equally).
 \end{itemize}
-\[
-y=\arg\max_j\tilde v_j\ \ \text{if}\ \ \tilde v_y>\tfrac12\textstyle\sum_j\tilde v_j
-\]
-{\scriptsize\color{mut} $\tilde v_j$: votes for emotion $j$ after removing single votes; otherwise the image is dropped.}
-\column{0.45\textwidth}
+\column{0.47\textwidth}
 \small
 \begin{itemize}
-  \item \textbf{Train} on FERPlus ($P$), but \textbf{deploy} on a webcam ($Q\neq P$): different light, focus, distance, people.
-  \item So we measure accuracy on the FERPlus test set \emph{and} under shifts of the input (Q5).
-  \item Classes are imbalanced $\Rightarrow$ we report \textbf{macro-F1} next to accuracy.
+  \item \textbf{Train} on FERPlus, \textbf{deploy} on a webcam: other light, focus, distance and people.
+  \item We cannot record a labelled webcam set, so Q5 uses \emph{simulated} webcam conditions and a second, synthetic dataset.
 \end{itemize}
 \end{columns}
 \end{frame}
 
-\begin{frame}{The system: from webcam frame to emotion}
+\begin{frame}{The system: from webcam frame to expression}
 \centering
-\begin{tikzpicture}[node distance=0.45cm, box/.style={draw=hustprimary, line width=0.8pt, rounded corners=2pt, align=center, font=\small, minimum height=1.25cm, text width=2.05cm, fill=white}, ar/.style={-{Latex[length=2mm]}, line width=0.9pt, hustred}]
+\begin{tikzpicture}[node distance=0.32cm, box/.style={draw=hustprimary, line width=0.8pt, rounded corners=2pt, align=center, font=\small, minimum height=1.35cm, text width=1.85cm, fill=white}, ar/.style={-{Latex[length=2mm]}, line width=0.9pt, hustred}]
 \node[box] (a) {Webcam\\frame};
 \node[box, right=of a] (b) {Face detection\\(Haar cascade)};
 \node[box, right=of b] (c) {Crop, gray,\\48$\times$48};
-\node[box, right=of c, fill=hustprimary!10] (d) {Fine-tuned\\model (ViT)};
-\node[box, right=of d] (e) {8 probabilities\\+ Grad-CAM};
-\draw[ar] (a) -- (b); \draw[ar] (b) -- (c); \draw[ar] (c) -- (d); \draw[ar] (d) -- (e);
+\node[box, right=of c, text width=2.3cm] (p) {Resize to model input; copy to 3 channels};
+\node[box, right=of p, fill=hustprimary!10] (d) {Classifier\\(ViT-S/16)};
+\node[box, right=of d] (e) {8 scores\\+ Grad-CAM};
+\draw[ar] (a) -- (b); \draw[ar] (b) -- (c); \draw[ar] (c) -- (p); \draw[ar] (p) -- (d); \draw[ar] (d) -- (e);
+\node[font=\scriptsize, text=mut, below=2pt of p, align=center] {CNN: 48 px, 1 channel\\ResNet, ConvNeXt: 128 px\\ViT: 224 px};
 \end{tikzpicture}
-
-\vspace{10pt}
-\small
-\begin{columns}[T]
-\column{0.48\textwidth}
-\begin{itemize}
-  \item Every model sees the same gray face; pretrained models get it copied to 3 channels and upscaled (128 or 224 px).
-  \item The demo uses exactly the training preprocessing.
-\end{itemize}
-\column{0.48\textwidth}
-\begin{itemize}
-  \item Live: switch models with a key, overlay Grad-CAM.
-  \item A gallery mode runs the same pipeline on test images (no camera needed).
-\end{itemize}
-\end{columns}
-\end{frame}
-
-\begin{frame}{Method: four ways to use the labels (Q1)}
-\centering
-\arch{regimes}{0.86\textwidth}
 
 \vspace{4pt}
 \small
 \begin{columns}[T]
 \column{0.48\textwidth}
 \begin{itemize}
-  \item From (a) to (d), more of the model is learned from FERPlus labels.
+  \item Every model sees the same gray 48$\times$48 face; the demo uses exactly the training preprocessing.
 \end{itemize}
 \column{0.48\textwidth}
 \begin{itemize}
-  \item \textbf{Not plug-and-play:} in (d) the new head \emph{and every backbone weight} are trained.
+  \item Live webcam app (\texttt{demo/app.py}): switch models with a key, overlay Grad-CAM. A browser page is the backup.
 \end{itemize}
 \end{columns}
 \end{frame}
 
-\begin{frame}{Architecture \textbullet{} CNN trained from scratch}
+\begin{frame}{Method: four ways to use the labels (Q1)}
 \centering
-\arch{arch_cnn}{0.88\textwidth}
+\arch{regimes}{\textwidth}
 
 \vspace{2pt}
+\small From (a) to (d), more of the model is learned from FERPlus labels. In (d) the backbone and the new classification head are both fine-tuned.
+\end{frame}
+
+\begin{frame}{Method: the models we compare}
 \small
-\begin{columns}[T]
-\column{0.48\textwidth}
-\begin{itemize}
-  \item Each max-pool halves the map: $48\to24\to12\to6\to3$.
-\end{itemize}
-\column{0.48\textwidth}
-\begin{itemize}
-  \item Native $48{\times}48$ input; every weight starts random.
-\end{itemize}
-\end{columns}
-\end{frame}
-
-\begin{frame}{Architecture \textbullet{} ResNet-18 (pretrained on ImageNet)}
+\renewcommand{\arraystretch}{1.2}
 \centering
-\arch{arch_resnet}{0.72\textwidth}
-
-\vspace{2pt}
-{\small Skip connections: each block learns a \emph{correction} to its input, which lets deep networks train.}
-\end{frame}
-
-\begin{frame}{Architecture \textbullet{} ConvNeXt-T (pretrained on ImageNet)}
-\centering
-\arch{arch_convnext}{0.72\textwidth}
-
-\vspace{2pt}
-{\small A CNN redesigned with Transformer ideas: large $7{\times}7$ depthwise kernels, LayerNorm, an inverted MLP.}
-\end{frame}
-
-\begin{frame}{Architecture \textbullet{} ViT-S/16 (pretrained on ImageNet-21k)}
-\centering
-\arch{arch_vit}{\textwidth}
+\begin{tabular}{@{}lllccc@{}}
+\toprule
+Model & Type & Initialisation & Input & Params & Grad-CAM map \\
+\midrule
+CNN & 4 VGG-style blocks & random & $48^2\times1$ & 4.7M & $12\times12$ \\
+ResNet-18 & CNN, residual blocks & ImageNet-1k & $128^2\times3$ & 11.2M & $8\times8$ \\
+ConvNeXt-T & modernised CNN & ImageNet-1k & $128^2\times3$ & 27.8M & $8\times8$ \\
+ViT-S/16 & Transformer, 196 patches & ImageNet-21k $\to$ 1k & $224^2\times3$ & 21.7M & $14\times14$ \\
+CLIP ViT-B/32 & image--text model & image--text pairs & $224^2\times3$ & frozen & -- \\
+\bottomrule
+\end{tabular}
 
 \vspace{8pt}
-\small
-\begin{columns}[T]
-\column{0.48\textwidth}
-\begin{itemize}
-  \item No convolutions after the patch embedding: the face is a sequence of 196 patch tokens.
-\end{itemize}
-\column{0.48\textwidth}
-\begin{itemize}
-  \item Self-attention lets every patch use every other patch from block 1: global view of the face.
-\end{itemize}
-\end{columns}
+\begin{block}{What this comparison can and cannot show}
+\small The models differ in architecture, size, input resolution \emph{and} pretraining data. Q1 therefore compares complete configurations. It does not isolate the effect of pretraining: that would need the same network trained from random and from pretrained weights (not run).
+\end{block}
+\smallnote{Layer-by-layer diagrams with measured tensor shapes are in the backup slides.}
 \end{frame}
 
-\begin{frame}{Method: how every model is trained (fair protocol)}
+\begin{frame}{Method: training and model selection protocol}
 \begin{columns}[T]
 \column{0.52\textwidth}
 \small
-\textbf{Loss:} cross-entropy with label smoothing ($\varepsilon=0.1$)
+\textbf{Fine-tuned and scratch models} (CNN, ResNet-18, ConvNeXt-T, ViT-S/16):
+\begin{itemize}
+  \item Shared recipe: AdamW (weight decay 0.05), 5\% warm-up then cosine decay, batch 64, at most 30 epochs, early stopping (patience 8), crop/flip/$\pm10^\circ$ augmentation.
+  \item Loss: cross-entropy with label smoothing $\varepsilon=0.1$
+\end{itemize}
 \[
-\mathcal L=-\sum_{k=1}^{8} q_k\log f_\theta(x)_k,\quad q_k=(1-\varepsilon)\,\mathbb 1[k=y]+\tfrac{\varepsilon}{8}
+\mathcal L=-\textstyle\sum_{k} q_k\log f_\theta(x)_k,\quad q_k=(1-\varepsilon)\,\mathbb 1[k=y]+\tfrac{\varepsilon}{8}
 \]
-{\scriptsize\color{mut} Softer targets: labels are noisy votes, so the model should not be 100\% sure.}
-
-\vspace{6pt}
-\begin{itemize}
-  \item AdamW, weight decay 0.05; 5\% warm-up, then cosine decay of the learning rate.
-  \item Augmentation: random crop (80--100\%), flip, rotation $\pm10^\circ$.
-\end{itemize}
+\smallnote{Label smoothing reduces overconfidence in majority-label supervision. It does not use each image's vote distribution.}
 \column{0.45\textwidth}
-\begin{block}{Same recipe for every model}
 \small
+\textbf{Model selection} (validation split only):
 \begin{itemize}
-  \item Same data, loss, optimiser, 30-epoch budget, batch 64, early stopping.
-  \item \textbf{Only} the learning rate is chosen, from $\{3\!\cdot\!10^{-5}, 10^{-4}, 3\!\cdot\!10^{-4}, 10^{-3}\}$, on validation.
-  \item 3 seeds per model; the test set is used once.
+  \item Learning rate from $\{3\!\cdot\!10^{-5}, 10^{-4}, 3\!\cdot\!10^{-4}, 10^{-3}\}$; checkpoint = epoch with best validation accuracy.
+  \item 3 seeds; each final checkpoint is evaluated once on test. We report mean $\pm$ SD over seeds.
 \end{itemize}
-\end{block}
+\textbf{CLIP:} zero-shot uses no FERPlus training. The probe is a logistic regression on frozen features, $C$ chosen on validation.
+\smallnote{A shared budget, not each model's best possible result: ResNet-18 and ConvNeXt-T chose the largest learning rate of the grid.}
 \end{columns}
 \end{frame}
 
@@ -280,29 +257,28 @@ y=\arg\max_j\tilde v_j\ \ \text{if}\ \ \tilde v_y>\tfrac12\textstyle\sum_j\tilde
 \small
 \begin{columns}[T]
 \column{0.48\textwidth}
-\textbf{Q3 \textbullet{} Errors vs.\ human votes}
-\[
-H_{ij}=\text{mean share of votes for } j \text{ on images labelled } i
-\]
-$M_{ij}$: share of images labelled $i$ that the model predicts as $j$.\\
-Spearman $\rho$ between the off-diagonal entries of $M$ and $H$.
+\textbf{Q2} \textbullet{} retrain on stratified, nested subsets $1\%\subset5\%\subset\dots\subset100\%$ (new subset per seed).
 
-\vspace{6pt}
-\textbf{Q2} \textbullet{} retrain on nested subsets $1\%\subset5\%\subset\dots\subset100\%$.\\
-\textbf{Statistics} \textbullet{} McNemar test + paired bootstrap, all $3{\times}3$ seed pairs.
+\vspace{5pt}
+\textbf{Q3} \textbullet{} compare model and human confusions:\\
+$H_{ij}$ = mean share of votes for $j$ on images labelled $i$; $M_{ij}$ = share of those images predicted as $j$; Spearman $\rho$ over off-diagonal cells.
+
+\vspace{5pt}
+\textbf{Statistics} \textbullet{} McNemar test and paired bootstrap (1{,}000 resamples, 95\% CI) for every pair of seeds.
+\smallnote{The 9 seed pairs share the test set and models, so they are not 9 independent confirmations; no multiple-comparison correction.}
 \column{0.5\textwidth}
-\textbf{Q4 \textbullet{} Where the model looks:} Grad-CAM, then
+\textbf{Q4} \textbullet{} Grad-CAM for the labelled class, then
 \[
 \delta(\text{region})=\frac{\text{share of Grad-CAM heat in region}}{\text{share of image area}}
 \]
-$\delta>1$: the region (eyes, brows, nose, mouth) is used more than its size implies.
+$\delta>1$: more heat than the region's size implies. Regions (eyes, brows, nose, mouth) from MediaPipe face landmarks; up to 150 test faces per class, seed 0.
 
-\vspace{6pt}
-\textbf{Q5 \textbullet{} Deployment:} change in accuracy after 9 webcam-like changes (light, blur, noise, distance, tilt, covering eyes or mouth). Covering a region \emph{tests} Q4 causally.
+\vspace{5pt}
+\textbf{Q5} \textbullet{} timing; 9 simulated webcam changes on test faces; occluding eyes or mouth; a second dataset.
 \end{columns}
 \end{frame}
 
-% ------------------------------------------------------------------ 3. Results
+% ================================================================== Results
 \hustsectionpage{Results}
 
 \begin{frame}{Q1 \textbullet{} Which model should the system use?}
@@ -311,187 +287,355 @@ $\delta>1$: the region (eyes, brows, nose, mouth) is used more than its size imp
 \small
 \begin{tabular}{@{}lccc@{}}
 \toprule
-Model & Accuracy & Macro-F1 & Params \\
+Model & Accuracy (\%) & Macro-F1 (\%) & Params \\
 \midrule
 CLIP zero-shot & 43.0 & 33.8 & -- \\
 CLIP probe & 84.0 & 62.1 & -- \\
-CNN (scratch) & 86.2 $\pm$ 0.4 & 70.8 & 4.7M \\
-ResNet-18 & 87.4 $\pm$ 0.3 & 74.6 & 11.2M \\
-ConvNeXt-T & 87.9 $\pm$ 0.8 & 75.7 & 27.8M \\
-\color{hustred}\bfseries ViT-S/16 & \color{hustred}\bfseries 88.8 $\pm$ 0.5 & \color{hustred}\bfseries 76.6 & 21.7M \\
+CNN (scratch) & 86.2 $\pm$ 0.4 & 70.8 $\pm$ 1.3 & 4.7M \\
+ResNet-18 & 87.4 $\pm$ 0.3 & 74.6 $\pm$ 0.8 & 11.2M \\
+ConvNeXt-T & 87.9 $\pm$ 0.8 & 75.7 $\pm$ 0.9 & 27.8M \\
+\color{hustred}\bfseries ViT-S/16 & \color{hustred}\bfseries 88.8 $\pm$ 0.5 & \color{hustred}\bfseries 76.6 $\pm$ 0.6 & 21.7M \\
 \bottomrule
 \end{tabular}
+\smallnote{Mean $\pm$ SD over 3 seeds, FERPlus test. CLIP rows are one deterministic run each.}
 
-\vspace{4pt}
-{\scriptsize\color{mut} ViT better than CNN in 9/9 seed pairs, ResNet-18 in 7/9, ConvNeXt-T in only 4/9 (McNemar, $p<0.05$).}
+\vspace{3pt}
+\footnotesize
+\begin{tabular}{@{}lcc@{}}
+ViT-S/16 minus & $\Delta$Acc, mean [range] & 95\% CI $>0$ \\
+\midrule
+CNN & $+2.7$ [$+1.8$, $+3.5$] & 9/9 pairs \\
+ResNet-18 & $+1.4$ [$+0.8$, $+2.3$] & 7/9 pairs \\
+ConvNeXt-T & $+0.9$ [$-0.3$, $+2.2$] & 4/9 pairs \\
+\end{tabular}
 \column{0.42\textwidth}
 \small
 \begin{itemize}
-  \item Learning is essential: 43\% $\rightarrow$ 84--89\%.
-  \item Fine-tuned pretrained models beat the scratch CNN, most clearly in \textbf{macro-F1} (+5.9): the rare classes.
-  \item ViT-S/16 is used in the demo.
+  \item Task-specific training improves performance over zero-shot CLIP (43.0 $\to$ 84.0--88.8\%).
+  \item In these configurations, the fine-tuned pretrained models beat the scratch CNN, most clearly in macro-F1 (70.8 $\to$ 74.6--76.6).
+  \item ViT-S/16 is clearly ahead of the CNN, but not consistently ahead of ConvNeXt-T.
 \end{itemize}
-\take{small gaps ($<$1 point) depend on the training recipe: with hand-picked recipes the CNN ranked above ResNet-18.}
+\take{gaps under one point also depend on the recipe: with earlier hand-picked recipes the CNN ranked above ResNet-18.}
 \end{columns}
 \end{frame}
 
 \begin{frame}{Q2 \textbullet{} How many labelled images are needed?}
 \begin{columns}[c]
-\column{0.58\textwidth}
+\column{0.52\textwidth}
 \centering
-\fig{rq2_data_efficiency}{\linewidth}
-\column{0.4\textwidth}
+\fig{rq2_data_efficiency}{0.92\linewidth}
+\smallnote{Shaded: $\pm1$ SD over 3 seeds; log scale.}
+\column{0.46\textwidth}
 \small
 \begin{itemize}
-  \item With \textbf{1\%} of labels ($\approx$250 images): CLIP probe 76.1\%, ResNet-18 62.6\%, CNN 54.4\%.
-  \item The gap closes with more data: ResNet-18 over CNN is +8.2 points at 1\%, +1.3 at 100\%.
-  \item The CLIP probe is best up to 25\% of labels.
+  \item Subsets keep the class proportions: 1\% = 255 images, but only \textbf{2} disgust, \textbf{2} contempt, 6 fear.
+  \item At 1\%: accuracy CLIP probe 76.1, ResNet-18 62.6, CNN 54.4\%; macro-F1 44.3, 36.1, 28.8\%.
+  \item ResNet-18 leads the CNN by 8.2 points at 1\% and 1.3 at 100\%.
+  \item Run for the CNN, ResNet-18 and the CLIP probe only.
 \end{itemize}
-\take{the less data you have, the more pretraining matters.}
+\take{the evaluated pretrained models show a larger advantage when fewer labels are available.}
 \end{columns}
 \end{frame}
 
-\begin{frame}{Q3 \textbullet{} Which emotions are easy, which are hard?}
+\begin{frame}{Q3 \textbullet{} Which expressions are easy, which are hard?}
 \centering
-\fig{slides_per_class}{0.74\linewidth}
+\fig{slides_per_class}{0.9\linewidth}
 
 \small
-\textbf{Easy:} happiness (F1 95), neutral, surprise (89). \textbf{Hard:} sadness (78), fear, disgust, contempt.\\
-Rare classes: \textbf{high precision, low recall}: the model rarely predicts contempt, but is usually right when it does.
+\begin{columns}[T]
+\column{0.5\textwidth}
+\begin{itemize}
+  \item \textbf{Easy:} happiness (ViT F1 95), surprise (89), neutral (90). \textbf{Hard:} contempt (48), disgust (59), fear (67).
+\end{itemize}
+\column{0.47\textwidth}
+\begin{itemize}
+  \item Rare classes: high precision, low recall. With 18 disgust and 16 contempt test images, one image moves recall by 5.6 / 6.3 points.
+\end{itemize}
+\end{columns}
+\smallnote{Mean of 3 seeds; error bars $\pm1$ SD; $n$ = test images with that label.}
 \end{frame}
 
-\begin{frame}{Q3 \textbullet{} The model errs where people disagree}
-\begin{columns}[c]
-\column{0.6\textwidth}
+\begin{frame}{Q3 \textbullet{} Model errors and human annotation disagreement}
+\begin{columns}[T]
+\column{0.55\textwidth}
 \centering
 \fig{rq3_confusions}{\linewidth}
-\column{0.38\textwidth}
+
+\vspace{4pt}
+\footnotesize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Annotators who chose the model's answer & 0 & 1 & 2 & $\geq$3 \\
+\midrule
+CNN (scratch): share of its errors (\%) & 21 & 22 & 20 & 38 \\
+ViT-S/16: share of its errors (\%) & 16 & 21 & 22 & 41 \\
+\bottomrule
+\end{tabular}
+\column{0.43\textwidth}
 \small
 \begin{itemize}
-  \item Model and human confusions correlate: Spearman $\rho$ = 0.71--0.85 (ViT highest).
-  \item Shared confusions: sadness$\to$neutral, fear$\to$surprise.
-  \item 84\% of ViT errors have at least one annotator who chose the same answer: most errors are \textbf{ambiguous faces}.
-  \item On images with $\geq$90\% agreement, accuracy is 96.3--98.5\%.
-  \item Rare classes: the model exaggerates human confusion (contempt$\to$neutral 35\% vs.\ 12\%).
+  \item Confusions correlate with human ones: Spearman $\rho$ = 0.71 (CLIP probe) to 0.85 (ViT).
+  \item Shared: sadness$\to$neutral, fear$\to$surprise (boxed).
+  \item In 84\% of ViT misclassifications at least one annotator chose the model's answer; in 21\% only one, a vote the majority rule ignores.
+  \item ViT accuracy: 63.0\% below 60\% agreement, 98.5\% at $\geq$90\%.
+\end{itemize}
+\take{annotation ambiguity may contribute to model errors; it does not make them correct.}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Q4 \textbullet{} Which face regions does the model use?}
+\begin{columns}[c]
+\column{0.5\textwidth}
+\centering
+\fig{faces_gradcam}{\linewidth}
+\smallnote{Single test faces each model classifies correctly; Grad-CAM for the label, overlaid on the face.}
+\column{0.48\textwidth}
+\small
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+$\delta$ & CNN & RN-18 & CNX-T & ViT \\
+\midrule
+Happiness $\to$ mouth & 0.88 & \textbf{1.80} & \textbf{1.65} & \textbf{1.26} \\
+Surprise $\to$ eyes & \textbf{1.41} & \textbf{1.68} & \textbf{4.19} & \textbf{1.37} \\
+Disgust $\to$ nose & \textbf{2.31} & \textbf{1.90} & \textbf{2.19} & \textbf{1.34} \\
+\bottomrule
+\end{tabular}
+\smallnote{Mean over 145 happy, 143 surprised, 18 disgusted test faces with landmarks found; seed 0. Bold: $\delta>1$. All classes and regions: report, RQ4.}
+\raggedright
+\begin{itemize}
+  \item Surprise $\to$ eyes: $\delta>1$ for all four models.
+  \item Happiness $\to$ mouth for the pretrained models, not for the scratch CNN.
+  \item Some patterns are consistent with facial cues described in FACS. Maps have different resolutions (8--14 px) and show sensitivity, not the full decision process.
 \end{itemize}
 \end{columns}
 \end{frame}
 
-\begin{frame}{Q4 \textbullet{} What does the model look at?}
-\centering
-\fig{rq4_mean_cams}{0.56\linewidth}
-
-\small
-\begin{tabular}{@{}lll@{}}
-Happiness $\to$ \textbf{mouth} (smile) & Surprise $\to$ \textbf{eyes} (wide open) & Disgust $\to$ \textbf{nose} (wrinkle) \\
-\end{tabular}
-
-{\scriptsize\color{mut} Matches the facial action units of FACS. ViT spreads its evidence more evenly. Grad-CAM on the penultimate stage; conclusions depend on the layer.}
-\end{frame}
-
-\begin{frame}{Q5 \textbullet{} Is it fast enough for real time?}
+% ------------------------------------------------------------------ Q5
+\begin{frame}{Q5 \textbullet{} Estimated speed and the accuracy trade-off}
 \begin{columns}[c]
-\column{0.6\textwidth}
+\column{0.58\textwidth}
 \centering
 \small
 \tab{rq5_speed}
 
 \vspace{3pt}
-{\scriptsize\color{mut} One face per frame, batch 1, Apple M2 laptop; fps include face detection (4.7 ms per 640$\times$480 frame).}
-\column{0.38\textwidth}
-\small
-\begin{itemize}
-  \item ViT-S/16: about \textbf{62 fps} on the laptop GPU, 32 fps on CPU: real time.
-  \item CNN and ResNet-18: over 85 fps even on CPU.
-  \item ConvNeXt-T is slow on this CPU but fast on its GPU.
-\end{itemize}
-\end{columns}
-\end{frame}
-
-\begin{frame}{Q5 \textbullet{} Does it survive webcam conditions?}
-\begin{columns}[c]
-\column{0.6\textwidth}
-\centering
-\fig{rq5_robustness}{\linewidth}
-\column{0.38\textwidth}
-\small
-\IfFileExists{../results/tables/rq5_robustness.csv}{%
-\input{rq5_robustness_notes.tex}}{\pending{robustness run in progress}}
-\end{columns}
-\end{frame}
-
-\begin{frame}{Q5 \textbullet{} Covering the face: a causal check of Q4}
-\begin{columns}[c]
-\column{0.58\textwidth}
-\centering\small
-\tab{rq5_occlusion}
-
-\vspace{3pt}
-{\scriptsize\color{mut} Recall (\%): clean / eyes covered / mouth covered, mean of three seeds.}
+\smallnote{Estimated fps $=1000/(t_{\text{detect}}+t_{\text{model}})$, times in ms. $t_{\text{model}}$: mean of 100 runs after 20 warm-up runs, batch 1, one face, Apple M2 laptop. $t_{\text{detect}}=4.7$\,ms per $640\times480$ frame. Excludes camera capture, drawing and Grad-CAM; a real webcam also caps fps.}
 \column{0.4\textwidth}
 \small
 \begin{itemize}
-  \item \textbf{Happiness} survives covered eyes (90--92\%) but collapses with the mouth covered (5--27\%): the models \emph{need} the smile, as Grad-CAM showed.
-  \item \textbf{Surprise} needs both eyes and mouth (55--66\%).
-  \item \textbf{Disgust, fear} are almost lost with the eye band covered.
+  \item ViT-S/16: about 62 fps (GPU), 32 fps (CPU), estimated.
+  \item ResNet-18 is 1.4 points less accurate but about 85 fps on CPU.
+  \item We use ViT-S/16 when accuracy matters and a GPU is present; ResNet-18 is the faster CPU option.
+  \item ConvNeXt-T on CPU (206 ms) is an outlier we did not investigate.
 \end{itemize}
 \end{columns}
 \end{frame}
 
-\begin{frame}{Q5 \textbullet{} Completely new faces (AI-generated)}
+\begin{frame}{Q5 \textbullet{} Robustness under simulated webcam conditions}
 \begin{columns}[c]
-\column{0.56\textwidth}
-\centering\small
-\tab{rq5_ffer_per_class}
-
-\vspace{3pt}
-{\scriptsize\color{mut} Recall (\%) per emotion on 17{,}936 synthetic FFER faces (Stable Diffusion, CC BY 4.0), mean of three seeds.}
-\column{0.42\textwidth}
+\column{0.58\textwidth}
+\centering
+\footnotesize
+\tab{rq5_robustness}
+\smallnote{Test accuracy (\%), mean of 3 seeds; change from clean in brackets. Applied to the FERPlus test faces: brightness $\times0.4$ / $\times1.8$, contrast $\times0.4$, blur radius 1.2, Gaussian noise $\sigma=20$, 16\,px down-and-up, 25$^\circ$ rotation, mean-gray band over eyes or mouth.}
+\column{0.4\textwidth}
 \small
 \begin{itemize}
-  \item Accuracy drops from 86--89\% to \textbf{45--49\%}; pretraining no longer helps (ViT 45.3, CNN 46.3).
-  \item Strong cues survive: happiness 93--95\%, anger 71--77\%.
-  \item Subtle emotions \textbf{fall back to neutral}: 64\% of sad and 55\% of fearful faces.
-  \item Part is label noise: generated expressions are mild and unchecked by people.
+  \item Relatively tolerant of the tested dim light, low contrast and head tilt ($-3$ to $-8$).
+  \item Large drops: blur, noise, a 16\,px face, a covered mouth.
+  \item No model is most robust everywhere. ViT-S/16 keeps the highest accuracy in 7 of 9 conditions.
+  \item Tests the classifier on face crops only, not whether the Haar detector still finds the face.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Q5 \textbullet{} Occlusion analysis of facial regions}
+\begin{columns}[c]
+\column{0.5\textwidth}
+\centering
+\fig{slides_occlusion_happiness}{\linewidth}
+\column{0.48\textwidth}
+\small
+\centering
+\tab{rq5_occlusion}
+\smallnote{Recall (\%): clean / eyes covered / mouth covered; mean of 3 seeds.}
+\raggedright
+\begin{itemize}
+  \item The models are highly sensitive to occlusion of the mouth region when recognising happiness.
+  \item Surprise drops with either band covered; disgust and fear almost vanish with the eyes covered.
+  \item Covered faces are also unlike training images, and the nose was not tested.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Q5 \textbullet{} Cross-dataset evaluation on synthetic faces (FFER)}
+\centering
+\fig{faces_ffer}{0.86\textwidth}
+
+\begin{columns}[T]
+\column{0.5\textwidth}
+\centering\small
+\tab{rq5}
+\smallnote{17,936 AI-generated faces (Stable Diffusion; Bobojanov, 2023, CC BY 4.0), 13--15\% per class, cropped with our Haar detector. 7 classes, no contempt: a contempt prediction counts as an error (<0.6\% of predictions); macro-F1 over the 7 classes.}
+\column{0.47\textwidth}
+\small
+\begin{itemize}
+  \item All evaluated models perform substantially worse: 45--49\%.
+  \item The advantage of the pretrained models on FERPlus is not consistently retained here (ViT 45.3, CNN 46.3).
+  \item Happiness and anger survive; sadness and fear are mostly predicted as neutral.
+  \item Unverified synthetic labels may contribute to the drop.
 \end{itemize}
 \end{columns}
 \end{frame}
 
 \begin{frame}{Demo}
-\begin{columns}[c]
-\column{0.52\textwidth}
+\centering
+\img{faces_demo}{\textwidth}
+
+\vspace{4pt}
+\begin{columns}[T]
+\column{0.5\textwidth}
 \small
 \begin{itemize}
-  \item One page in the browser, no camera needed: real FERPlus test faces and AI-generated faces, never seen in training.
-  \item For each face: correct answer, the model's answer and confidence, and the scratch CNN for comparison.
-  \item Switch on \textbf{where the model looks} (Grad-CAM) and \textbf{only mistakes}.
-  \item The same pipeline runs live on a webcam (\texttt{demo/app.py}).
+  \item \textbf{Main:} live webcam app, ViT-S/16 or CNN, Grad-CAM overlay.
+  \item \textbf{Backup} (no camera): the same pipeline on FERPlus test and FFER faces in a browser page.
 \end{itemize}
-\column{0.44\textwidth}
-\begin{block}{Build the page}
-\scriptsize\ttfamily python demo/export\_html.py \\ --ferplus-test 5 --images data/external/ffer\_faces \\ --checkpoints vit\_small.../best.pt vgg\_cnn.../best.pt \\ $\rightarrow$ results/demo/demo.html
-\end{block}
+\column{0.47\textwidth}
+\small
+\begin{itemize}
+  \item Each face: reference label, predicted label, softmax score (not a calibrated probability), Grad-CAM, CNN for comparison.
+  \item Left: a match, with Grad-CAM. Right: an error.
+\end{itemize}
 \end{columns}
 \end{frame}
 
-% ------------------------------------------------------------------ 4. Conclusion
+% ================================================================== Conclusion
 \hustsectionpage{Conclusion}
 
-\begin{frame}{What we learned}
-\small
+\begin{frame}{Key findings}
 \begin{enumerate}
-  \item \textbf{Model:} learning is essential; fine-tuned pretrained models are best (ViT-S/16, 88.8\%). Architecture gaps are small and recipe-dependent.
-  \item \textbf{Data:} pretraining matters most when labels are scarce (+8.2 points at 1\%).
-  \item \textbf{Errors:} happiness is easy, sadness and rare emotions are hard; most errors are faces people also disagree on.
-  \item \textbf{Evidence:} models look at the mouth, eyes and nose as FACS describes.
-  \item \textbf{Practice:} real time on a laptop; robust to light and tilt, not to blur, distance or a covered mouth; on new (synthetic) faces 45--49\%, subtle emotions fall back to neutral.
+  \item \textbf{Model:} task-specific training is needed (zero-shot CLIP 43\%). In our configurations fine-tuned ViT-S/16 is best (88.8\%); gaps between pretrained models are small and recipe-dependent.
+  \item \textbf{Labels:} the evaluated pretrained models gain most over the scratch CNN when labels are scarce (+8.2 points at 1\%).
+  \item \textbf{Errors:} happiness is easy; sadness and rare classes are hard. Model confusions follow human ones, and most errors have some annotator support.
+  \item \textbf{Regions:} Grad-CAM puts surprise on the eyes in all models and happiness on the mouth in the pretrained models; covering the mouth cuts happiness recall to 5--27\%.
+  \item \textbf{Practice:} estimated real time on a laptop; tolerant of the tested light and tilt changes, not of blur, distance or a covered mouth; 45--49\% on synthetic faces.
 \end{enumerate}
-\vspace{4pt}
-\begin{block}{Limitations and next steps}
-\scriptsize Small grayscale web images; only the learning rate tuned (ResNet-18 and ConvNeXt-T chose the grid's edge); inputs at different resolutions; few test images for disgust (18) and contempt (16); capture conditions simulated, not recorded. Next: train on the vote distribution instead of the majority label, video, fairness across groups.
-\end{block}
+\end{frame}
+
+\begin{frame}{Limitations and future work}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{Limitations}
+\small
+\begin{itemize}
+  \item No same-architecture control (random vs.\ pretrained init.), so pretraining is not isolated.
+  \item Only the learning rate was tuned; two models chose the grid's edge.
+  \item Small grayscale web images; 18 disgust and 16 contempt test images.
+  \item Webcam conditions simulated, not recorded; FFER labels unverified.
+  \item Grad-CAM on one seed and one layer per model.
+\end{itemize}
+\column{0.47\textwidth}
+\textbf{Future work}
+\small
+\begin{itemize}
+  \item ResNet-18 from random vs.\ ImageNet weights, same input and protocol, at several data fractions.
+  \item Train on the vote distribution instead of the majority label.
+  \item A small labelled webcam set; full-pipeline fps.
+  \item Occlusion of the nose and of control regions of equal area.
+  \item Fairness across demographic groups.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{References}
+\tiny
+\begin{itemize}
+  \item Barrett, L.\,F. et al. Emotional expressions reconsidered. \emph{Psychological Science in the Public Interest}, 2019.
+  \item Barsoum, E. et al. Training deep networks for facial expression recognition with crowd-sourced label distribution. \emph{ICMI}, 2016. (FERPlus)
+  \item Bobojanov, S. The Synthetic Fake Facial Emotion Recognition (FFER) dataset. Mendeley Data V2, doi:10.17632/f7rs6bzkbc.2, 2023. CC BY 4.0.
+  \item Dietterich, T.\,G. Approximate statistical tests for comparing supervised classification learning algorithms. \emph{Neural Computation}, 1998.
+  \item Dosovitskiy, A. et al. An image is worth 16$\times$16 words: Transformers for image recognition at scale. \emph{ICLR}, 2021.
+  \item Efron, B. and Tibshirani, R.\,J. \emph{An Introduction to the Bootstrap}. Chapman \& Hall, 1993.
+  \item Ekman, P. and Friesen, W.\,V. \emph{Facial Action Coding System}. Consulting Psychologists Press, 1978.
+  \item Goodfellow, I.\,J. et al. Challenges in representation learning: a report on three machine learning contests. \emph{ICONIP}, 2013. (FER2013)
+  \item He, K. et al. Deep residual learning for image recognition. \emph{CVPR}, 2016.
+  \item Kartynnik, Y. et al. Real-time facial surface geometry from monocular video on mobile GPUs. arXiv:1907.06724, 2019. (MediaPipe Face Mesh)
+  \item Liu, Z. et al. A ConvNet for the 2020s. \emph{CVPR}, 2022.
+  \item Loshchilov, I. and Hutter, F. Decoupled weight decay regularization. \emph{ICLR}, 2019.
+  \item Radford, A. et al. Learning transferable visual models from natural language supervision. \emph{ICML}, 2021. (CLIP)
+  \item Selvaraju, R.\,R. et al. Grad-CAM: visual explanations from deep networks via gradient-based localization. \emph{ICCV}, 2017.
+  \item Steiner, A. et al. How to train your ViT? Data, augmentation, and regularization in vision transformers. \emph{TMLR}, 2022.
+  \item Viola, P. and Jones, M. Rapid object detection using a boosted cascade of simple features. \emph{CVPR}, 2001.
+  \item Wightman, R. PyTorch image models (timm). GitHub, 2019.
+\end{itemize}
 \end{frame}
 
 \hustthankyou
+
+% ================================================================== Backup
+\appendix
+\hustsectionpage{Backup slides}
+
+\begin{frame}{Backup \textbullet{} CNN trained from scratch}
+\centering
+\arch{arch_cnn}{0.9\textwidth}
+
+\vspace{2pt}
+\small Each max-pool halves the map: $48\to24\to12\to6\to3$. Native $48{\times}48$ input; every weight starts random.
+\end{frame}
+
+\begin{frame}{Backup \textbullet{} ResNet-18 (ImageNet-1k weights)}
+\centering
+\arch{arch_resnet}{0.74\textwidth}
+
+\vspace{2pt}
+{\small Skip connections: each block learns a correction to its input.}
+\end{frame}
+
+\begin{frame}{Backup \textbullet{} ConvNeXt-T (ImageNet-1k weights)}
+\centering
+\arch{arch_convnext}{0.74\textwidth}
+
+\vspace{2pt}
+{\small A CNN redesigned with Transformer ideas: $7{\times}7$ depthwise kernels, LayerNorm, an inverted MLP.}
+\end{frame}
+
+\begin{frame}{Backup \textbullet{} ViT-S/16 (ImageNet-21k, fine-tuned on ImageNet-1k)}
+\centering
+\arch{arch_vit}{\textwidth}
+
+\vspace{8pt}
+\small The face becomes 196 patch tokens; self-attention lets every patch use every other patch from the first block.
+\end{frame}
+
+\begin{frame}{Backup \textbullet{} Accuracy by annotator agreement}
+\begin{columns}[c]
+\column{0.55\textwidth}
+\centering
+\fig{rq3_accuracy_by_agreement}{\linewidth}
+\column{0.42\textwidth}
+\small
+\begin{itemize}
+  \item Bins of the share of votes on the label (test set): 366 images below 60\%, 1,394 at $\geq$90\%.
+  \item Every model, including the CLIP probe, is above 96\% on the high-agreement images.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Backup \textbullet{} Robustness, all conditions}
+\centering
+\fig{rq5_robustness}{0.72\textwidth}
+\end{frame}
+
+\begin{frame}{Backup \textbullet{} Synthetic faces per class}
+\centering\small
+\tab{rq5_ffer_per_class}
+
+\vspace{4pt}
+\smallnote{Recall (\%) per class on FFER, mean of three seeds; last column: share of that class predicted as neutral by ViT-S/16.}
+\end{frame}
 
 \end{document}

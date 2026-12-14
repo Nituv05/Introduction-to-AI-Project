@@ -76,6 +76,7 @@ def learning_levels(runs: pd.DataFrame, out: Path) -> None:
 
 
 def per_class(runs_dir: Path, out: Path) -> None:
+    """Recall, precision and F1 per emotion (mean +- std over three seeds) for the scratch CNN and ViT-S/16."""
     rows = []
     for m in ["vgg_cnn", "vit_small"]:
         for s in range(3):
@@ -83,24 +84,54 @@ def per_class(runs_dir: Path, out: Path) -> None:
             y, yh = p["labels"], p["probs"].argmax(1)
             for k, c in enumerate(CLASSES):
                 tp = ((yh == k) & (y == k)).sum()
-                rows.append({"model": m, "seed": s, "class": c, "n": int((y == k).sum()),
-                             "precision": tp / max((yh == k).sum(), 1), "recall": tp / (y == k).sum()})
-    df = pd.DataFrame(rows).groupby(["model", "class"], sort=False)[["precision", "recall", "n"]].mean().reset_index()
-    df.to_csv(ROOT / "results" / "tables" / "per_class_precision_recall.csv", index=False)
-    fig, axes = A.plt.subplots(1, 2, figsize=(7.2, 2.7), layout="constrained", sharey=True)
+                prec, rec = tp / max((yh == k).sum(), 1), tp / (y == k).sum()
+                rows.append({"model": m, "seed": s, "class": c, "n": int((y == k).sum()), "precision": prec,
+                             "recall": rec, "f1": 0.0 if prec + rec == 0 else 2 * prec * rec / (prec + rec)})
+    raw = pd.DataFrame(rows)
+    df = raw.groupby(["model", "class"], sort=False)[["precision", "recall", "f1", "n"]].mean().reset_index()
+    sd = raw.groupby(["model", "class"], sort=False)[["precision", "recall", "f1"]].std().reset_index()
+    df.merge(sd, on=["model", "class"], suffixes=("", "_std")).to_csv(
+        ROOT / "results" / "tables" / "per_class_precision_recall.csv", index=False)
+    fig, axes = A.plt.subplots(1, 3, figsize=(9.6, 2.9), layout="constrained", sharey=True)
     x = np.arange(len(CLASSES))
-    for ax, metric in zip(axes, ["recall", "precision"]):
+    support = df[df.model == "vit_small"].set_index("class").loc[CLASSES, "n"]
+    for ax, metric, title in zip(axes, ["recall", "precision", "f1"], ["Recall", "Precision", "F1"]):
         for k, m in enumerate(["vgg_cnn", "vit_small"]):
             v = df[df.model == m].set_index("class").loc[CLASSES, metric] * 100
-            ax.bar(x + (k - 0.5) * 0.38, v, width=0.38, color=A.COLORS[m], label=A.LABELS[m])
-        ax.set_xticks(x, [f"{c[:3]}\n({int(n)})" for c, n in zip(CLASSES, df[df.model == "vit_small"].set_index("class").loc[CLASSES, "n"])],
-                      fontsize=7.5)
-        ax.set_title(metric.capitalize())
+            e = sd[sd.model == m].set_index("class").loc[CLASSES, metric] * 100
+            ax.bar(x + (k - 0.5) * 0.38, v, width=0.38, color=A.COLORS[m], label=A.LABELS[m],
+                   yerr=e, error_kw={"elinewidth": 0.8, "capsize": 1.5, "ecolor": A.INK_2})
+        ax.set_xticks(x, [f"{c}\n(n={int(n)})" for c, n in zip(CLASSES, support)], fontsize=6.5, rotation=40, ha="right",
+                      rotation_mode="anchor")
+        ax.set_title(title)
         ax.set_ylim(0, 105)
         ax.grid(axis="x", visible=False)
-    axes[0].set_ylabel("%  (test images per class)")
+    axes[0].set_ylabel("Score (%)")
     fig.legend(*axes[0].get_legend_handles_labels(), frameon=False, loc="outside upper center", ncols=2)
     A.save(fig, out, "slides_per_class")
+
+
+def occlusion(out: Path) -> None:
+    """Happiness recall on clean faces and with the eye or mouth band covered (results/tables/rq5_occlusion_recall.csv)."""
+    path = ROOT / "results" / "tables" / "rq5_occlusion_recall.csv"
+    if not path.exists():
+        print("occlusion: run scripts/rq5.py robustness first, skipped")
+        return
+    df = pd.read_csv(path)
+    conds = [("clean", "Clean"), ("cover_eyes", "Eyes covered"), ("cover_mouth", "Mouth covered")]
+    fig, ax = A.plt.subplots(figsize=(4.4, 2.6), layout="constrained")
+    x = np.arange(len(conds))
+    for k, m in enumerate(TRAINED):
+        sub = df[df.model == m].set_index("condition")
+        v = [sub.loc[c, "recall_happiness"] * 100 for c, _ in conds]
+        bars = ax.bar(x + (k - 1.5) * 0.2, v, width=0.19, color=A.COLORS[m], label=A.LABELS[m])
+        ax.bar_label(bars, fmt="%.0f", fontsize=6.5, padding=1)
+    ax.set_xticks(x, [n for _, n in conds])
+    ax.set_ylabel("Happiness recall (%)")
+    ax.set_ylim(0, 110)
+    ax.grid(axis="x", visible=False)
+    ax.legend(frameon=False, ncols=4, loc="lower center", bbox_to_anchor=(0.5, 1.0), fontsize=7)
+    A.save(fig, out, "slides_occlusion_happiness")
 
 
 def curves(runs_dir: Path, out: Path) -> None:
@@ -129,6 +160,7 @@ def main() -> None:
     agreement_hist(data, args.out)
     learning_levels(runs, args.out)
     per_class(args.runs, args.out)
+    occlusion(args.out)
     curves(args.runs, args.out)
 
 

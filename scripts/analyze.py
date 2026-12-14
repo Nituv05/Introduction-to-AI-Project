@@ -219,6 +219,8 @@ def rq2(runs: pd.DataFrame, out: Path, tex: Path) -> None:
         print("RQ2: need at least two fractions per model, skipped")
         return
     curves.to_csv(out / "tables" / "rq2.csv", index=False)
+    f1 = test[test.model != "clip_zeroshot"].groupby(["model", "fraction"]).macro_f1.agg(["mean", "std", "count"]).reset_index()
+    f1[f1.model.isin(curves.model)].to_csv(out / "tables" / "rq2_macro_f1.csv", index=False)
 
     fig, ax = plt.subplots(figsize=(4.2, 3.0))
     for m in ordered(curves.model):
@@ -295,8 +297,37 @@ def rq3(runs: pd.DataFrame, data, out: Path, tex: Path) -> None:
                 ax.text(j, i, f"{mat[i, j] * 100:.0f}", ha="center", va="center", fontsize=6,
                         color="#ffffff" if mat[i, j] > 0.55 else INK)
     axes[0].set_ylabel("Label")
+    # Outline the confusions discussed in the text: sadness->neutral, fear->surprise, contempt->neutral.
+    for ax in axes:
+        for i, j in [(3, 0), (6, 2), (7, 0)]:
+            ax.add_patch(matplotlib.patches.Rectangle((j - 0.5, i - 0.5), 1, 1, fill=False, edgecolor="#d55e00", linewidth=1.8))
     fig.colorbar(im, ax=axes, shrink=0.8, label="Share of row")
     save(fig, out / "figures", "rq3_confusions")
+
+    # How many annotators chose the model's (wrong) answer? Raw votes include single votes,
+    # which the majority rule ignores, so "1 vote" is the weakest possible support.
+    support = []
+    for m in ordered(test.model):
+        for run_dir in test[test.model == m].sort_values("seed").run_dir:
+            p = load_predictions(run_dir)
+            pred = p["probs"].argmax(1)
+            wrong = pred != p["labels"]
+            votes_for_pred = data.votes[p["positions"][wrong], pred[wrong]]
+            support.append({"model": m, "errors": int(wrong.sum()),
+                            **{f"votes_{b}": float(f(votes_for_pred).mean()) for b, f in
+                               [("0", lambda v: v == 0), ("1", lambda v: v == 1), ("2", lambda v: v == 2), ("3plus", lambda v: v >= 3)]}})
+    support = pd.DataFrame(support).groupby("model", sort=False).mean().reset_index()
+    support.to_csv(out / "tables" / "rq3_error_support.csv", index=False)
+    write_latex(pd.DataFrame({
+        "Model": [LABELS[m] for m in support.model],
+        "Errors": [f"{e:.0f}" for e in support.errors],
+        "0 votes": [f"{v * 100:.0f}" for v in support.votes_0],
+        "1 vote": [f"{v * 100:.0f}" for v in support.votes_1],
+        "2 votes": [f"{v * 100:.0f}" for v in support.votes_2],
+        "$\\geq$3 votes": [f"{v * 100:.0f}" for v in support.votes_3plus],
+    }), tex / "rq3_error_support.tex",
+        "Misclassified test images by the number of the 10 annotators who chose the model's (wrong) answer "
+        "(\\% of errors; mean of three seeds; errors per seed in the second column).", "tab:rq3support")
 
     # Every seed sees the same test images, so bin sizes are identical across seeds.
     agree = (pd.DataFrame(agree_rows)
@@ -333,6 +364,15 @@ def rq4(rq4_dir: Path, out: Path, tex: Path) -> None:
 
     kind = "landmarks" if (dens.regions == "landmarks").any() else "grid"
     d = dens[dens.regions == kind]
+    pairs = [("happiness", "mouth"), ("surprise", "eyes"), ("disgust", "nose"), ("contempt", "nose")]
+    n_img = df[df.regions == kind].groupby("label").position.nunique()
+    write_latex(pd.DataFrame({
+        "Emotion $\\to$ region": [f"{c.capitalize()} $\\to$ {r} ({n_img.get(c, 0)})" for c, r in pairs],
+        **{LABELS[m]: [f"{d[(d.model == m) & (d.label == c)][f'density_{r}'].iloc[0]:.2f}" for c, r in pairs]
+           for m in ordered(d.model)},
+    }), tex / "rq4_density.tex",
+        f"Grad-CAM density $\\delta$ (heat share / area share; 1 = no preference) for selected emotion--region pairs, "
+        f"{kind} regions, seed 0; images per emotion in brackets.", "tab:rq4density")
     models = ordered(d.model)
     region_colors = {"eyes": "#257de0", "brows": "#f47230", "nose": "#00b894", "mouth": "#f2a600"}
     fig, axes = plt.subplots(len(models), 1, figsize=(7.0, 1.9 * len(models)), sharex=True, sharey=True,

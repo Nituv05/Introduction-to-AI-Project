@@ -71,7 +71,7 @@
 <body>
 <div class="wrap">
   <h1>Which emotion is this face showing?</h1>
-  <p class="lead">Faces the model never saw during training. Pick a face, read the model's answer, and switch on <i>where it looks</i>.</p>
+  <p class="lead">Faces not used for training or model selection. Pick a face, read the model's answer, and switch on <i>where it looks</i>.</p>
 
   <div class="top">
     <div class="tabs" id="tabs"></div>
@@ -99,6 +99,10 @@ const mname = j => PRETTY[DATA.models[j].split(" ")[0]] || DATA.models[j];
 const col = k => `var(--${C[k]})`;
 const cap = s => s[0].toUpperCase() + s.slice(1);
 const st = { ds: 0, i: 0, cam: false, onlyWrong: false };
+// Optional start state from the URL, e.g. demo.html#ds=1&i=4&cam=1&wrong=1 (for slides and screenshots).
+{ const h = new URLSearchParams(location.hash.slice(1));
+  st.ds = Math.min(+h.get("ds") || 0, DATA.datasets.length - 1); st.i = +h.get("i") || 0;
+  st.cam = h.get("cam") === "1"; st.onlyWrong = h.get("wrong") === "1"; }
 const items = () => DATA.datasets[st.ds].items;
 const pred = (it, j = 0) => { const p = it.models[j].probs; return p.indexOf(Math.max(...p)); };
 const ok = (it, j = 0) => pred(it, j) === it.label;
@@ -134,11 +138,11 @@ function stage() {
       <div class="small"><img src="${it.input}" alt=""><span>What the model actually receives:<br>48&times;48 pixels, grayscale.</span></div>
     </div>
     <div>
-      <div class="label-k">Correct answer</div>
+      <div class="label-k">Reference label</div>
       <div class="truth"><span class="dot" style="background:${col(it.label)}"></span>${cap(C[it.label])}</div>
       <div class="label-k">Model's answer &middot; ${mname(0)}</div>
-      <div class="answer"><span style="color:${col(p)}">${cap(C[p])}</span><span class="conf">${(100 * m.probs[p]).toFixed(0)}% sure</span></div>
-      <div class="verdict ${good ? "ok" : "bad"}">${good ? "✓ Correct" : "✗ Wrong"}</div>
+      <div class="answer"><span style="color:${col(p)}">${cap(C[p])}</span><span class="conf">score ${(100 * m.probs[p]).toFixed(0)}%</span></div>
+      <div class="verdict ${good ? "ok" : "bad"}">${good ? "✓ Matches the label" : "✗ Differs from the label"}</div>
       <div class="bars">${bars}</div>
       ${compare}
     </div>`;
@@ -164,7 +168,7 @@ function draw() {
   document.getElementById("foot").innerHTML = (DATA.datasets[st.ds].name.includes("FFER")
     ? "AI-generated faces: The Synthetic Fake Facial Emotion Recognition (FFER) dataset, S. Bobojanov, Mendeley Data V2, doi:10.17632/f7rs6bzkbc.2, CC BY 4.0."
     : "Real faces from the FERPlus test split (FER2013 images, labels voted by ten people); never used for training or model selection. The page shows the same number of faces for every emotion, so rare, hard emotions (disgust, contempt, fear) count far more here than in the full test set, where ViT-S/16 is right 88.8% of the time.")
-    + " &nbsp; Keys: <kbd>&larr;</kbd> <kbd>&rarr;</kbd> previous / next, <kbd>G</kbd> where the model looks.";
+    + " Scores are softmax outputs, not calibrated probabilities. &nbsp; Keys: <kbd>&larr;</kbd> <kbd>&rarr;</kbd> previous / next, <kbd>G</kbd> where the model looks.";
 }
 
 function step(d) {
@@ -185,6 +189,8 @@ document.addEventListener("keydown", e => {
   if (e.key === "ArrowLeft") step(-1);
   if (e.key === "g" || e.key === "G") { st.cam = !st.cam; stage(); }
 });
+document.getElementById("onlyWrong").checked = st.onlyWrong;
+if (st.onlyWrong && order().length && !order().includes(st.i)) st.i = order()[0];
 draw();
 </script>
 </body>
