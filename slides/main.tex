@@ -37,7 +37,7 @@
 
 \title{Real-Time Facial Emotion Recognition with Transfer Learning}
 \subtitle{Choosing, testing and understanding the model}
-\author{Vũ Thường Tín \quad Đoàn Phương Khang \quad Lê Xuân Nhật Khôi \quad Bùi Nguyễn Vũ}
+\author{Vũ Thường Tín, Đoàn Phương Khang, Lê Xuân Nhật Khôi, Bùi Nguyên Vũ}
 \institute{IT3160E Introduction to Artificial Intelligence, Group 8}
 
 \newcommand{\mytitlepage}{{%
@@ -51,9 +51,9 @@
       \vspace{12pt}
       {\color{hustprimary}\small\bfseries Presented by\par}
       \vspace{2pt}
-      {\small Group 8\par Vũ Thường Tín \textbullet{} Đoàn Phương Khang\par Lê Xuân Nhật Khôi \textbullet{} Bùi Nguyễn Vũ\par}
+      {\small Group 8\par\vspace{1pt}Vũ Thường Tín -- 20230091\par Đoàn Phương Khang -- 20235510\par Lê Xuân Nhật Khôi -- 202416711\par Bùi Nguyên Vũ -- 202416768\par}
       \vspace{6pt}
-      {\color{hustprimary}\footnotesize\bfseries IT3160E Introduction to Artificial Intelligence \textbullet{} Semester 2026.1\par Instructor: Dr.\ Đàm Quang Tuấn\par}
+      {\color{hustprimary}\footnotesize\bfseries IT3160E Introduction to Artificial Intelligence, Semester 2026.1\par Instructor: Dr.\ Đàm Quang Tuấn\par}
     };
   \end{tikzpicture}
   \end{frame}}}
@@ -67,37 +67,13 @@
 \centering
 \fig{faces_classes}{0.97\textwidth}
 
-\vspace{6pt}
-\begin{columns}[T]
-\column{0.55\textwidth}
-\small
+\vspace{10pt}
 \begin{itemize}
-  \item Facial expression recognition can support some interactive applications: online classes, assistants, accessibility tools.
-  \item \textbf{Goal:} a system that reads a webcam and outputs which of eight facial expression categories best matches the detected face, \textbf{in real time}.
-  \item Not every face is this clear: labels come from 10 people, who often disagree.
+  \item \textbf{Goal:} read a face from a webcam and name its expression (8 classes), in real time.
+  \item \textbf{Approach:} standard models, compared under one protocol, then tested on how they fail.
 \end{itemize}
-\column{0.42\textwidth}
-\begin{block}{Scope}
-\small We do not propose a new architecture. We build the system from standard models and study how they behave, where they fail, and how they hold up under tested conditions.
-\end{block}
-\smallnote{We classify the expression a face \emph{displays}, as labelled by people, not the emotion a person feels (Barrett et al., 2019).}
-\end{columns}
-\end{frame}
-
-\begin{frame}{Five questions, in the order a builder would ask them}
-\renewcommand{\arraystretch}{1.3}
-\small
-\begin{tabular}{@{}p{0.5cm}p{5.2cm}p{5.4cm}p{2.3cm}@{}}
-\toprule
-& \textbf{Question} & \textbf{How we answer it} & \textbf{Slides} \\
-\midrule
-\color{hustred}\bfseries 1 & Which model should the system use? & Zero-shot, linear probe, scratch training, fine-tuning & Method, Q1 \\
-\color{hustred}\bfseries 2 & How many labelled images are needed? & Retrain on 1, 5, 10, 25, 100\% of labels & Q2 \\
-\color{hustred}\bfseries 3 & Which expressions are hard, and why? & Per-class scores; errors vs.\ the 10 human votes & Q3 \\
-\color{hustred}\bfseries 4 & Which face regions does the model use? & Grad-CAM, heat density $\delta$ per region & Q4 \\
-\color{hustred}\bfseries 5 & Does it work in practice? & Speed, simulated webcam conditions, occlusion, another dataset & Q5, Demo \\
-\bottomrule
-\end{tabular}
+\vspace{4pt}
+\smallnote{We classify the expression a face displays, as labelled by people, not what the person feels (Barrett et al., 2019).}
 \end{frame}
 
 % ================================================================== Problem and method
@@ -146,58 +122,46 @@
 \begin{itemize}
   \item \textbf{Agreement} of an image = votes for its label $\div$ all votes for the 8 expressions (single votes included; \emph{unknown} and \emph{not a face} excluded).
   \item Mean agreement on the label: \textbf{82\%}. Only \textbf{32\%} of test images are unanimous.
-  \item So a prediction that differs from the label may match what some annotators chose. We test this in Q3.
+  \item So a prediction that differs from the label may match what some annotators chose.
 \end{itemize}
 \end{columns}
 \end{frame}
 
-\begin{frame}{Problem formulation}
-\begin{columns}[T]
-\column{0.5\textwidth}
-\small
-\begin{itemize}
-  \item \textbf{Input:} a face crop $x$, $48{\times}48$ grayscale.
-  \item \textbf{Output:} scores over $K=8$ categories; prediction $\hat y=\arg\max_k f_\theta(x)_k$.
-  \item \textbf{Target:} the majority label $y$ of the previous slides.
-  \item \textbf{Metrics:} accuracy and macro-F1 (each class counts equally).
-\end{itemize}
-\column{0.47\textwidth}
-\small
-\begin{itemize}
-  \item \textbf{Train} on FERPlus, \textbf{deploy} on a webcam: other light, focus, distance and people.
-  \item We cannot record a labelled webcam set, so Q5 uses \emph{simulated} webcam conditions and a second, synthetic dataset.
-\end{itemize}
-\end{columns}
-\end{frame}
-
-\begin{frame}{The system: from webcam frame to expression}
+\begin{frame}{Pipeline: from data to a prediction}
 \centering
-\begin{tikzpicture}[node distance=0.32cm, box/.style={draw=hustprimary, line width=0.8pt, rounded corners=2pt, align=center, font=\small, minimum height=1.35cm, text width=1.85cm, fill=white}, ar/.style={-{Latex[length=2mm]}, line width=0.9pt, hustred}]
-\node[box] (a) {Webcam\\frame};
-\node[box, right=of a] (b) {Face detection\\(Haar cascade)};
-\node[box, right=of b] (c) {Crop, gray,\\48$\times$48};
-\node[box, right=of c, text width=2.3cm] (p) {Resize to model input; copy to 3 channels};
-\node[box, right=of p, fill=hustprimary!10] (d) {Classifier\\(ViT-S/16)};
-\node[box, right=of d] (e) {8 scores\\+ Grad-CAM};
-\draw[ar] (a) -- (b); \draw[ar] (b) -- (c); \draw[ar] (c) -- (p); \draw[ar] (p) -- (d); \draw[ar] (d) -- (e);
-\node[font=\scriptsize, text=mut, below=2pt of p, align=center] {CNN: 48 px, 1 channel\\ResNet, ConvNeXt: 128 px\\ViT: 224 px};
+\begin{tikzpicture}[
+  node distance=0.3cm,
+  box/.style={draw=hustprimary, line width=0.7pt, rounded corners=2pt, align=center, font=\scriptsize,
+              minimum height=1.6cm, text width=1.98cm, fill=white, inner sep=2pt},
+  shared/.style={box, fill=hustprimary!10},
+  ar/.style={-{Latex[length=1.6mm]}, line width=0.8pt, hustred},
+  lane/.style={font=\small\bfseries, text=hustprimary, anchor=west}]
+% training lane
+\node[lane] at (-1.15, 1.2) {Training (offline, GPU)};
+\node[box] (t1) at (0,0) {\textbf{FER2013}\\ 35,887 faces,\\ 48$\times$48 gray,\\ 10 votes each};
+\node[box, right=of t1] (t2) {\textbf{Majority rule}\\ 31,412 kept:\\ 25,060 train\\ 3,199 val, 3,153 test};
+\node[box, right=of t2] (t3) {\textbf{Augment}\\ crop 80--100\%,\\ flip,\\ rotate $\pm10^\circ$};
+\node[shared, right=of t3] (t4) {\textbf{Preprocess}\\ resize to 48 / 128\\ / 224 px, 1 or 3\\ channels, normalise};
+\node[box, right=of t4] (t5) {\textbf{Train}\\ cross-entropy,\\ AdamW,\\ $\le$30 epochs};
+\node[box, right=of t5] (t6) {\textbf{Select}\\ best epoch\\ on val\\ $\to$ \texttt{best.pt}};
+\foreach \u/\v in {t1/t2,t2/t3,t3/t4,t4/t5,t5/t6} \draw[ar] (\u) -- (\v);
+% inference lane
+\node[lane] at (-1.15, -1.6) {Inference (webcam, \texttt{demo/app.py})};
+\node[box] (i1) at (0,-2.95) {\textbf{Webcam frame}\\ 640$\times$480,\\ colour};
+\node[box, right=of i1] (i2) {\textbf{Detect face}\\ Haar cascade,\\ largest box\\ +10\% margin};
+\node[box, right=of i2] (i3) {\textbf{Crop}\\ square, gray,\\ 48$\times$48\\ (like FER2013)};
+\node[shared, right=of i3] (i4) {\textbf{Preprocess}\\ same as training,\\ no augmentation};
+\node[box, right=of i4] (i5) {\textbf{Model}\\ \texttt{best.pt}\\ $\to$ 8 softmax\\ scores};
+\node[box, right=of i5] (i6) {\textbf{Output}\\ average of 5 frames,\\ top class,\\ Grad-CAM};
+\foreach \u/\v in {i1/i2,i2/i3,i3/i4,i4/i5,i5/i6} \draw[ar] (\u) -- (\v);
+\draw[ar, dashed, hustprimary] (t6.south) |- ++(0,-0.55) -| node[pos=0.25, above, font=\scriptsize, text=hustprimary] {trained weights} (i5.north);
 \end{tikzpicture}
 
-\vspace{4pt}
-\small
-\begin{columns}[T]
-\column{0.48\textwidth}
-\begin{itemize}
-  \item Every model sees the same gray 48$\times$48 face; the demo uses exactly the training preprocessing.
-\end{itemize}
-\column{0.48\textwidth}
-\begin{itemize}
-  \item Live webcam app (\texttt{demo/app.py}): switch models with a key, overlay Grad-CAM. A browser page is the backup.
-\end{itemize}
-\end{columns}
+\vspace{6pt}
+\small Shaded: the same preprocessing in both lanes. CNN: 48\,px, 1 channel; ResNet-18, ConvNeXt-T: 128\,px; ViT-S/16: 224\,px, gray face copied to 3 channels.
 \end{frame}
 
-\begin{frame}{Method: four ways to use the labels (Q1)}
+\begin{frame}{Method: four ways to use the labels}
 \centering
 \arch{regimes}{\textwidth}
 
@@ -223,7 +187,7 @@ CLIP ViT-B/32 & image--text model & image--text pairs & $224^2\times3$ & frozen 
 
 \vspace{8pt}
 \begin{block}{What this comparison can and cannot show}
-\small The models differ in architecture, size, input resolution \emph{and} pretraining data. Q1 therefore compares complete configurations. It does not isolate the effect of pretraining: that would need the same network trained from random and from pretrained weights (not run).
+\small The models differ in architecture, size, input resolution \emph{and} pretraining data. We therefore compare complete configurations. It does not isolate the effect of pretraining: that would need the same network trained from random and from pretrained weights (not run).
 \end{block}
 \smallnote{Layer-by-layer diagrams with measured tensor shapes are in the backup slides.}
 \end{frame}
@@ -253,35 +217,34 @@ CLIP ViT-B/32 & image--text model & image--text pairs & $224^2\times3$ & frozen 
 \end{columns}
 \end{frame}
 
-\begin{frame}{Method: tools to understand the model (Q2--Q5)}
-\small
+\begin{frame}{Method: evaluation}
 \begin{columns}[T]
-\column{0.48\textwidth}
-\textbf{Q2} \textbullet{} retrain on stratified, nested subsets $1\%\subset5\%\subset\dots\subset100\%$ (new subset per seed).
+\column{0.47\textwidth}
+\textbf{Metrics} (FERPlus test set, 3,153 faces)
+\begin{align*}
+\text{Acc}&=\frac1N\sum_{n=1}^{N}\mathbb 1[\hat y_n=y_n]\\
+\text{Macro-F1}&=\frac1K\sum_{k=1}^{K}\frac{2P_kR_k}{P_k+R_k}
+\end{align*}
+\small $P_k, R_k$: precision and recall of class $k$. Macro-F1 weighs the rare classes (disgust, contempt) like the frequent ones.
 
-\vspace{5pt}
-\textbf{Q3} \textbullet{} compare model and human confusions:\\
-$H_{ij}$ = mean share of votes for $j$ on images labelled $i$; $M_{ij}$ = share of those images predicted as $j$; Spearman $\rho$ over off-diagonal cells.
-
-\vspace{5pt}
-\textbf{Statistics} \textbullet{} McNemar test and paired bootstrap (1{,}000 resamples, 95\% CI) for every pair of seeds.
-\smallnote{The 9 seed pairs share the test set and models, so they are not 9 independent confirmations; no multiple-comparison correction.}
+\vspace{6pt}
+\textbf{Comparing two models:} McNemar test and a paired bootstrap 95\% interval, for every pair of seeds.
 \column{0.5\textwidth}
-\textbf{Q4} \textbullet{} Grad-CAM for the labelled class, then
+\textbf{Where the model looks:} Grad-CAM for the label, then per face region
 \[
-\delta(\text{region})=\frac{\text{share of Grad-CAM heat in region}}{\text{share of image area}}
+\delta(\text{region})=\frac{\text{share of heat in region}}{\text{share of image area}}
 \]
-$\delta>1$: more heat than the region's size implies. Regions (eyes, brows, nose, mouth) from MediaPipe face landmarks; up to 150 test faces per class, seed 0.
+\small $\delta>1$: the region gets more heat than its size implies. Regions (eyes, brows, nose, mouth) come from face landmarks.
 
-\vspace{5pt}
-\textbf{Q5} \textbullet{} timing; 9 simulated webcam changes on test faces; occluding eyes or mouth; a second dataset.
+\vspace{6pt}
+\textbf{Other analyses:} retrain on 1--100\% of the labels; compare model confusions with the annotators' votes (rank correlation); test under simulated webcam conditions and on another dataset.
 \end{columns}
 \end{frame}
 
 % ================================================================== Results
 \hustsectionpage{Results}
 
-\begin{frame}{Q1 \textbullet{} Which model should the system use?}
+\begin{frame}{Which model should the system use?}
 \begin{columns}[T]
 \column{0.56\textwidth}
 \small
@@ -319,7 +282,7 @@ ConvNeXt-T & $+0.9$ [$-0.3$, $+2.2$] & 4/9 pairs \\
 \end{columns}
 \end{frame}
 
-\begin{frame}{Q2 \textbullet{} How many labelled images are needed?}
+\begin{frame}{How many labelled images are needed?}
 \begin{columns}[c]
 \column{0.52\textwidth}
 \centering
@@ -337,7 +300,7 @@ ConvNeXt-T & $+0.9$ [$-0.3$, $+2.2$] & 4/9 pairs \\
 \end{columns}
 \end{frame}
 
-\begin{frame}{Q3 \textbullet{} Which expressions are easy, which are hard?}
+\begin{frame}{Which expressions are easy, which are hard?}
 \centering
 \fig{slides_per_class}{0.9\linewidth}
 
@@ -355,7 +318,7 @@ ConvNeXt-T & $+0.9$ [$-0.3$, $+2.2$] & 4/9 pairs \\
 \smallnote{Mean of 3 seeds; error bars $\pm1$ SD; $n$ = test images with that label.}
 \end{frame}
 
-\begin{frame}{Q3 \textbullet{} Model errors and human annotation disagreement}
+\begin{frame}{Model errors and human annotation disagreement}
 \begin{columns}[T]
 \column{0.55\textwidth}
 \centering
@@ -383,7 +346,7 @@ ViT-S/16: share of its errors (\%) & 16 & 21 & 22 & 41 \\
 \end{columns}
 \end{frame}
 
-\begin{frame}{Q4 \textbullet{} Which face regions does the model use?}
+\begin{frame}{Which face regions does the model use?}
 \begin{columns}[c]
 \column{0.5\textwidth}
 \centering
@@ -403,7 +366,7 @@ Surprise $\to$ eyes & \textbf{1.41} & \textbf{1.68} & \textbf{4.19} & \textbf{1.
 Disgust $\to$ nose & \textbf{2.31} & \textbf{1.90} & \textbf{2.19} & \textbf{1.34} \\
 \bottomrule
 \end{tabular}
-\smallnote{Mean over 145 happy, 143 surprised, 18 disgusted test faces with landmarks found; seed 0. Bold: $\delta>1$. All classes and regions: report, RQ4.}
+\smallnote{Mean over 145 happy, 143 surprised, 18 disgusted test faces with landmarks found; seed 0. Bold: $\delta>1$. All classes and regions are in the report.}
 \raggedright
 \begin{itemize}
   \item Surprise $\to$ eyes: $\delta>1$ for all four models.
@@ -413,8 +376,10 @@ Disgust $\to$ nose & \textbf{2.31} & \textbf{1.90} & \textbf{2.19} & \textbf{1.3
 \end{columns}
 \end{frame}
 
-% ------------------------------------------------------------------ Q5
-\begin{frame}{Q5 \textbullet{} Estimated speed and the accuracy trade-off}
+% ================================================================== Deployment
+\hustsectionpage{Deployment}
+
+\begin{frame}{Estimated speed and the accuracy trade-off}
 \begin{columns}[c]
 \column{0.58\textwidth}
 \centering
@@ -434,7 +399,7 @@ Disgust $\to$ nose & \textbf{2.31} & \textbf{1.90} & \textbf{2.19} & \textbf{1.3
 \end{columns}
 \end{frame}
 
-\begin{frame}{Q5 \textbullet{} Robustness under simulated webcam conditions}
+\begin{frame}{Robustness under simulated webcam conditions}
 \begin{columns}[c]
 \column{0.58\textwidth}
 \centering
@@ -452,7 +417,7 @@ Disgust $\to$ nose & \textbf{2.31} & \textbf{1.90} & \textbf{2.19} & \textbf{1.3
 \end{columns}
 \end{frame}
 
-\begin{frame}{Q5 \textbullet{} Occlusion analysis of facial regions}
+\begin{frame}{Occlusion analysis of facial regions}
 \begin{columns}[c]
 \column{0.5\textwidth}
 \centering
@@ -471,7 +436,7 @@ Disgust $\to$ nose & \textbf{2.31} & \textbf{1.90} & \textbf{2.19} & \textbf{1.3
 \end{columns}
 \end{frame}
 
-\begin{frame}{Q5 \textbullet{} Cross-dataset evaluation on synthetic faces (FFER)}
+\begin{frame}{Cross-dataset evaluation on synthetic faces (FFER)}
 \centering
 \fig{faces_ffer}{0.86\textwidth}
 
@@ -551,26 +516,28 @@ Disgust $\to$ nose & \textbf{2.31} & \textbf{1.90} & \textbf{2.19} & \textbf{1.3
 \end{frame}
 
 \begin{frame}{References}
-\tiny
-\begin{itemize}
-  \item Barrett, L.\,F. et al. Emotional expressions reconsidered. \emph{Psychological Science in the Public Interest}, 2019.
-  \item Barsoum, E. et al. Training deep networks for facial expression recognition with crowd-sourced label distribution. \emph{ICMI}, 2016. (FERPlus)
-  \item Bobojanov, S. The Synthetic Fake Facial Emotion Recognition (FFER) dataset. Mendeley Data V2, doi:10.17632/f7rs6bzkbc.2, 2023. CC BY 4.0.
-  \item Dietterich, T.\,G. Approximate statistical tests for comparing supervised classification learning algorithms. \emph{Neural Computation}, 1998.
-  \item Dosovitskiy, A. et al. An image is worth 16$\times$16 words: Transformers for image recognition at scale. \emph{ICLR}, 2021.
-  \item Efron, B. and Tibshirani, R.\,J. \emph{An Introduction to the Bootstrap}. Chapman \& Hall, 1993.
-  \item Ekman, P. and Friesen, W.\,V. \emph{Facial Action Coding System}. Consulting Psychologists Press, 1978.
-  \item Goodfellow, I.\,J. et al. Challenges in representation learning: a report on three machine learning contests. \emph{ICONIP}, 2013. (FER2013)
-  \item He, K. et al. Deep residual learning for image recognition. \emph{CVPR}, 2016.
-  \item Kartynnik, Y. et al. Real-time facial surface geometry from monocular video on mobile GPUs. arXiv:1907.06724, 2019. (MediaPipe Face Mesh)
-  \item Liu, Z. et al. A ConvNet for the 2020s. \emph{CVPR}, 2022.
-  \item Loshchilov, I. and Hutter, F. Decoupled weight decay regularization. \emph{ICLR}, 2019.
-  \item Radford, A. et al. Learning transferable visual models from natural language supervision. \emph{ICML}, 2021. (CLIP)
-  \item Selvaraju, R.\,R. et al. Grad-CAM: visual explanations from deep networks via gradient-based localization. \emph{ICCV}, 2017.
-  \item Steiner, A. et al. How to train your ViT? Data, augmentation, and regularization in vision transformers. \emph{TMLR}, 2022.
-  \item Viola, P. and Jones, M. Rapid object detection using a boosted cascade of simple features. \emph{CVPR}, 2001.
-  \item Wightman, R. PyTorch image models (timm). GitHub, 2019.
-\end{itemize}
+\small
+\noindent\hangindent=1.2em Barrett, L.\,F., Adolphs, R., Marsella, S., Martinez, A.\,M. and Pollak, S.\,D. (2019). Emotional expressions reconsidered. \emph{Psychological Science in the Public Interest}, 20(1), 1--68.\par\vspace{4pt}
+\noindent\hangindent=1.2em Barsoum, E., Zhang, C., Canton Ferrer, C. and Zhang, Z. (2016). Training deep networks for facial expression recognition with crowd-sourced label distribution. \emph{ICMI}.\par\vspace{4pt}
+\noindent\hangindent=1.2em Bobojanov, S. (2023). The Synthetic Fake Facial Emotion Recognition (FFER) dataset. Mendeley Data, V2, doi:10.17632/f7rs6bzkbc.2.\par\vspace{4pt}
+\noindent\hangindent=1.2em Dietterich, T.\,G. (1998). Approximate statistical tests for comparing supervised classification learning algorithms. \emph{Neural Computation}, 10(7).\par\vspace{4pt}
+\noindent\hangindent=1.2em Dosovitskiy, A. et al. (2021). An image is worth 16$\times$16 words: Transformers for image recognition at scale. \emph{ICLR}.\par\vspace{4pt}
+\noindent\hangindent=1.2em Efron, B. and Tibshirani, R.\,J. (1993). \emph{An Introduction to the Bootstrap}. Chapman \& Hall.\par\vspace{4pt}
+\noindent\hangindent=1.2em Ekman, P. and Friesen, W.\,V. (1978). \emph{Facial Action Coding System}. Consulting Psychologists Press.\par\vspace{4pt}
+\noindent\hangindent=1.2em Goodfellow, I.\,J. et al. (2013). Challenges in representation learning: a report on three machine learning contests. \emph{ICONIP}.\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}{References (continued)}
+\small
+\noindent\hangindent=1.2em He, K., Zhang, X., Ren, S. and Sun, J. (2016). Deep residual learning for image recognition. \emph{CVPR}.\par\vspace{4pt}
+\noindent\hangindent=1.2em Kartynnik, Y., Ablavatski, A., Grishchenko, I. and Grundmann, M. (2019). Real-time facial surface geometry from monocular video on mobile GPUs. arXiv:1907.06724.\par\vspace{4pt}
+\noindent\hangindent=1.2em Liu, Z., Mao, H., Wu, C.-Y., Feichtenhofer, C., Darrell, T. and Xie, S. (2022). A ConvNet for the 2020s. \emph{CVPR}.\par\vspace{4pt}
+\noindent\hangindent=1.2em Loshchilov, I. and Hutter, F. (2019). Decoupled weight decay regularization. \emph{ICLR}.\par\vspace{4pt}
+\noindent\hangindent=1.2em Radford, A. et al. (2021). Learning transferable visual models from natural language supervision. \emph{ICML}.\par\vspace{4pt}
+\noindent\hangindent=1.2em Selvaraju, R.\,R., Cogswell, M., Das, A., Vedantam, R., Parikh, D. and Batra, D. (2017). Grad-CAM: visual explanations from deep networks via gradient-based localization. \emph{ICCV}.\par\vspace{4pt}
+\noindent\hangindent=1.2em Steiner, A. et al. (2022). How to train your ViT? Data, augmentation, and regularization in vision transformers. \emph{TMLR}.\par\vspace{4pt}
+\noindent\hangindent=1.2em Viola, P. and Jones, M. (2001). Rapid object detection using a boosted cascade of simple features. \emph{CVPR}.\par\vspace{4pt}
+\noindent\hangindent=1.2em Wightman, R. (2019). PyTorch image models. GitHub repository.\par\vspace{4pt}
 \end{frame}
 
 \hustthankyou

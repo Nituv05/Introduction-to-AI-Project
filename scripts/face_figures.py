@@ -55,6 +55,15 @@ def class_examples(d, out: Path, rng) -> None:
     A.save(fig, out, "faces_classes")
 
 
+def pipeline_face(d, out: Path) -> None:
+    """One 48x48 test face (nearest-neighbour upscaled, to keep the pixels visible) for the pipeline slide."""
+    test = np.flatnonzero(d["split"] == "test")
+    i = next(i for i in test if d["labels"][i] == CLASSES.index("happiness") and d["votes"][i].max() == 10)
+    out.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(d["images"][i]).resize((192, 192), Image.Resampling.NEAREST).save(out / "faces_pipeline.png")
+    print(f"  figure {out / 'faces_pipeline'}.png")
+
+
 def majority_examples(fer_csv: str, plus_csv: str, out: Path, rng) -> None:
     """Three real vote rows: unanimous (kept), split (kept), no majority (dropped)."""
     plus = pd.read_csv(plus_csv)
@@ -158,6 +167,7 @@ def main() -> None:
 
     d = np.load(args.cache)
     class_examples(d, args.out, np.random.default_rng(args.seed))
+    pipeline_face(d, args.out)
     majority_examples(args.fer2013_csv, args.ferplus_csv, args.out, np.random.default_rng(args.seed))
     device = pick_device(args.device)
     models = []

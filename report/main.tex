@@ -70,11 +70,11 @@ Recognising which emotion a face displays is a classic perception problem with a
 
 We do not propose a new architecture. Our contribution is a controlled study of \emph{how} standard learning approaches solve this problem and \emph{why} they fail. Every trained model shares the same data, preprocessing, objective, optimiser, budget and selection rule; only the hypothesis class and its initialisation change. We organise the study around five questions:
 \begin{itemize}
-  \item \textbf{RQ1 Learning regime.} How much does each way of using labels (none, a linear layer, all weights from scratch, all weights from a pretrained start) contribute?
-  \item \textbf{RQ2 Sample complexity.} How does test accuracy scale with the number of labelled images, with and without pretraining?
-  \item \textbf{RQ3 Errors.} Which emotions are hard, and do model errors follow human disagreement?
-  \item \textbf{RQ4 Evidence.} Which facial regions does the decision depend on, and does this match the Facial Action Coding System (FACS)~\citep{ekman1978facs}?
-  \item \textbf{RQ5 Deployment.} Is the system fast enough, and how does accuracy change under capture conditions and under a change of data source?
+  \item \textbf{Learning regime.} How much does each way of using labels (none, a linear layer, all weights from scratch, all weights from a pretrained start) contribute?
+  \item \textbf{Sample complexity.} How does test accuracy scale with the number of labelled images, with and without pretraining?
+  \item \textbf{Errors.} Which emotions are hard, and do model errors follow human disagreement?
+  \item \textbf{Evidence.} Which facial regions does the decision depend on, and does this match the Facial Action Coding System (FACS)~\citep{ekman1978facs}?
+  \item \textbf{Deployment.} Is the system fast enough, and how does accuracy change under capture conditions and under a change of data source?
 \end{itemize}
 Our contributions are: (1) a formal comparison of four learning regimes under one protocol, with repeated seeds and paired significance tests; (2) a measure of how closely model confusions follow annotator votes; (3) a region-level Grad-CAM density, compared with an occlusion analysis; and (4) a real-time system with an evaluation of speed, robustness and distribution shift.
 
@@ -127,14 +127,14 @@ where $Q$ is either $P$ pushed through a capture transformation $T$ (\cref{sec:r
 \label{fig:pipeline}
 \end{figure}
 
-\subsection{Four learning regimes (RQ1)}
+\subsection{Four learning regimes}
 \label{sec:regimes}
 The regimes differ in which parameters are learned from FERPlus labels and where they start (\cref{fig:regimes}).
 
 \begin{figure*}[t]
   \centering
   \archfig{regimes}{0.82\linewidth}
-  \caption{The four learning regimes of RQ1. They differ only in which parameters are learned from FERPlus labels and where those parameters start.}
+  \caption{The four learning regimes. They differ only in which parameters are learned from FERPlus labels and where those parameters start.}
   \label{fig:regimes}
 \end{figure*}
 
@@ -159,7 +159,7 @@ with $3\times3$ kernels $K^l$, ReLU $\sigma$, batch normalisation and $64,128,25
 \begin{figure*}[t]
   \centering
   \archfig{arch_cnn}{0.8\linewidth}
-  \caption{Scratch CNN with the tensor shapes measured on our implementation (\texttt{src/fer/models/factory.py}) for a $48\times48$ input. Dashed: the layer used for Grad-CAM (RQ4).}
+  \caption{Scratch CNN with the tensor shapes measured on our implementation (\texttt{src/fer/models/factory.py}) for a $48\times48$ input. Dashed: the layer used for Grad-CAM.}
   \label{fig:arch}
 \end{figure*}
 
@@ -188,7 +188,7 @@ with 6-head self-attention $\mathrm{Attn}(Q,K,V)=\softmax\big(QK^\top/\sqrt{d_h}
 \begin{figure*}[t]
   \centering
   \archfig{arch_vit}{0.92\linewidth}
-  \caption{ViT-S/16 as implemented (\texttt{timm} \texttt{vit\_small\_patch16\_224}) at $224\times224$: 196 patch tokens plus a [CLS] token pass through 12 Transformer blocks; the class is predicted from [CLS]. Dashed: the tokens used for Grad-CAM (RQ4).}
+  \caption{ViT-S/16 as implemented (\texttt{timm} \texttt{vit\_small\_patch16\_224}) at $224\times224$: 196 patch tokens plus a [CLS] token pass through 12 Transformer blocks; the class is predicted from [CLS]. Dashed: the tokens used for Grad-CAM.}
   \label{fig:vit}
 \end{figure*}
 
@@ -210,17 +210,17 @@ where $\hat{\bm m}_t,\hat{\bm s}_t$ are bias-corrected moving averages of the gr
 \end{equation}
 stopping when validation accuracy has not improved for 8 epochs. The test set is used once, for $\hat\theta$.
 
-\subsection{Sample complexity (RQ2)}
+\subsection{Sample complexity}
 For each fraction $f\in\{1,5,10,25,100\}\%$ and seed we draw a class-stratified subset $S_f$ with $|S_f\cap\{y=k\}|\approx f\,n_k$, \emph{nested} so that $S_{1\%}\subset S_{5\%}\subset\dots$; differences between fractions therefore come from the added images, not from a different draw. Every run performs at least $1{,}500$ updates, so small subsets are not under-trained. We estimate the learning curve $\mathrm{Acc}(f)$ for regimes (b), (c) and (d).
 
-\subsection{Errors against human votes (RQ3)}
+\subsection{Errors against human votes}
 Let $C^{\mathrm{model}}$ be the confusion matrix on the test set and $M_{ij}=C^{\mathrm{model}}_{ij}/\sum_{j'}C^{\mathrm{model}}_{ij'}$ its row-normalised form (averaged over seeds). The annotators define an analogous matrix
 \begin{equation}
 H_{ij}=\frac1{|\{n:y_n=i\}|}\sum_{n:\,y_n=i}\bar v_{nj},
 \end{equation}
 the average share of votes for emotion $j$ on images labelled $i$. If the model fails where people disagree, large off-diagonal $H_{ij}$ should come with large $M_{ij}$. We measure this by the Spearman rank correlation $\rho$ between the $K(K-1)=56$ off-diagonal entries of $M$ and $H$, and by accuracy as a function of agreement $a_n$.
 
-\subsection{Region evidence (RQ4)}
+\subsection{Region evidence}
 Let $A^c\in\R^{h\times w}$ be channel $c$ of a feature map and $s_y$ the logit of the true class. Grad-CAM~\citep{selvaraju2017gradcam} weights channels by their average gradient and keeps positive evidence:
 \begin{equation}
 \alpha_c=\frac1{hw}\sum_{u}\frac{\partial s_y}{\partial A^c_u},\qquad L=\mathrm{ReLU}\Big(\sum_c\alpha_cA^c\Big),
@@ -233,7 +233,7 @@ upsampled to the input and divided by its maximum. We use the penultimate CNN st
 \end{equation}
 equals 1 when evidence is proportional to area and exceeds 1 when the region is used more than its size implies. We average $\delta$ over up to 150 test images per class (867 images; landmarks found on 91.7\%).
 
-\subsection{Deployment: speed, transformations and shift (RQ5)}
+\subsection{Deployment: speed, transformations and shift}
 \label{sec:rq5method}
 \textbf{Speed.} We time $\phi_m$ and one forward pass for a single face (mean of 100 runs after 20 warm-up runs) and add the detector's time $t_{\mathrm{det}}$ on a $640\times480$ frame, giving $\mathrm{fps}=1000/(t_{\mathrm{det}}+t_m)$ with times in ms.
 
@@ -245,7 +245,7 @@ sensor noise $\mathrm{clip}(x+\bm\xi)$, $\bm\xi\sim\mathcal N(0,20^2I)$;
 distance $U_{48}(D_{16}(x))$, down- then up-sampling;
 head tilt, rotation by $25^\circ$ (training saw at most $10^\circ$);
 and occlusion $x_{ij}\leftarrow\bar x$ for rows $i$ in the eye band ($12\le i<25$) or the mouth band ($i\ge31$).
-The occlusions are an intervention on RQ4: if happiness relies on the mouth (large $\delta$), masking the mouth should lower happiness recall far more than masking the eyes.
+The occlusions test the region evidence: if happiness relies on the mouth (large $\delta$), masking the mouth should lower happiness recall far more than masking the eyes.
 
 \textbf{Change of source.} As a second $Q$ we use the synthetic FFER set~\citep{bobojanov2023ffer}: 21{,}175 colour $64\times64$ portraits generated with Stable Diffusion for seven emotions (no contempt), labelled by the emotion they were generated for. The demo's detector finds a face in 17{,}936 (84.7\%), which pass through the same pipeline. We report accuracy, macro-F1 over the seven classes and per-class recall.
 
@@ -287,11 +287,11 @@ Total & 25{,}060 & 3{,}199 & 3{,}153 \\
 % ===================================================================== 6
 \section{Results}
 
-\subsection{RQ1: Learning regime}
+\subsection{Learning regime}
 \tablefile{rq1}
 \Cref{tab:rq1} separates the contribution of each regime. Without task labels, CLIP reaches only 43.0\% accuracy. Learning a single linear layer on the same frozen features raises this to 84.0\%: the emotion information is present in $g(x)$, but the text prompts do not extract it. Learning all weights from scratch gives 86.2\%, and fine-tuning pretrained backbones 87.4\% (ResNet-18), 87.9\% (ConvNeXt-T) and 88.8\% (ViT-S/16). The gain is largest on rare classes: from the scratch CNN to ViT-S/16 accuracy rises by 2.7 points but macro-F1 by 5.9 (from unrounded means). Because the models also differ in architecture, input size and pretraining data, this compares configurations and does not isolate pretraining. It also shortens optimisation: after one epoch the pretrained models reach 74--81\% validation accuracy against 58\% from scratch (seed 0). ViT-S/16 is significantly better than the scratch CNN in all 9 seed pairs and than ResNet-18 in 7 of 9, but than ConvNeXt-T in only 4 of 9 (\cref{tab:rq1sig}); we therefore do not rank these two. The nine pairs reuse the same models and test set, so they are not independent replications.
 
-\subsection{RQ2: Sample complexity}
+\subsection{Sample complexity}
 \begin{figure}[t]
   \centering
   \figfile{rq2_data_efficiency}{\linewidth}
@@ -300,7 +300,7 @@ Total & 25{,}060 & 3{,}199 & 3{,}153 \\
 \end{figure}
 The value of pretraining depends on the sample size (\cref{fig:rq2}, \cref{tab:rq2}). With 1\% of the labels (about 250 images) the scratch CNN reaches 54.4\%, the fine-tuned ResNet-18 62.6\% and the linear probe 76.1\%. The gap between ResNet-18 and the scratch CNN shrinks from 8.2 points at 1\% to 3.2 at 5\% and 1.3 at 100\%: with enough labels, the prior encoded in $\theta_b^{\mathrm{IN}}$ is largely replaced by what the labels teach. The convex linear probe, which has the fewest free parameters, is the best regime up to 25\% of the labels (82.8\%).
 
-\subsection{RQ3: Errors and human disagreement}
+\subsection{Errors and human disagreement}
 \begin{figure*}[t]
   \centering
   \figfile{rq3_confusions}{0.72\linewidth}
@@ -311,7 +311,7 @@ Emotions with distinctive cues are nearly solved: ViT-S/16 reaches F1 95.4 on ha
 
 The model's errors follow the annotators' (\cref{fig:rq3}). The rank correlation between off-diagonal $M$ and $H$ is $\rho=0.71$--$0.85$ ($p<10^{-9}$), highest for ViT-S/16 (\cref{tab:rq3}). The largest shared confusions are sadness$\to$neutral ($H=16\%$, $M=18\%$) and fear$\to$surprise (16\% and 24\%), pairs with overlapping AUs. For rare classes $M$ exaggerates $H$: contempt$\to$neutral is 35\% for the model against 12\% of votes, disgust$\to$anger 30\% against 11\%, consistent with a prior pulled towards frequent classes. Accuracy increases monotonically with agreement $a_n$, from 63.0\% for $a_n<0.6$ to 98.5\% for $a_n\ge0.9$ (\cref{fig:agreement}). Of the 365 errors of ViT-S/16 (seed 0), 84\% are images where at least one annotator chose the model's answer and 50\% are missed by all four trained models. One vote is weak support, since the majority rule discards single votes: over three seeds, 21\% of ViT-S/16's errors have exactly one such vote and 63\% two or more (\cref{tab:rq3support}). Annotation ambiguity may therefore contribute to many errors; it does not make them correct.
 
-\subsection{RQ4: Region evidence}
+\subsection{Region evidence}
 \begin{figure}[t]
   \centering
   \figfile{rq4_region_density}{0.92\linewidth}
@@ -320,7 +320,7 @@ The model's errors follow the annotators' (\cref{fig:rq3}). The rank correlation
 \end{figure}
 Several patterns are consistent with the facial cues that FACS describes (\cref{fig:regions}; mean maps in \cref{fig:cams}), with up to 150 test faces per class, landmark regions and seed 0. For happiness the mouth has $\delta=1.80$ (ResNet-18) and $1.65$ (ConvNeXt-T) while the eyes have $0.55$ and $0.26$ (AU12, lip-corner pulling). For surprise ConvNeXt-T concentrates on the eyes ($\delta=4.19$; AU5, upper-lid raise). For disgust the scratch CNN and ConvNeXt-T use the nose ($2.31$ and $2.19$; AU9, nose wrinkler). The scratch CNN does not favour the mouth for happiness ($\delta=0.88$). ViT-S/16's maps are flatter (most $\delta$ between 0.75 and 1.55), possibly reflecting global self-attention; its $14\times14$ map is also finer than the $8\times8$ maps of the pretrained CNNs, which limits direct comparison. Grad-CAM measures gradient sensitivity at one layer, not the full decision process. With the coarse last CNN stage the heat collapsed towards the nose for most emotions, so we interpret only the finer maps.
 
-\subsection{RQ5: Deployment}
+\subsection{Deployment}
 \textbf{Speed.} Detection takes 4.7\,ms per frame. ViT-S/16 needs 11.3\,ms per face on the laptop GPU (an estimated 62 fps) and 26.9\,ms on its CPU (about 32 fps); all models are real-time on the GPU (\cref{tab:rq5speed}). These estimates add detection and model time only; camera capture, drawing and Grad-CAM are excluded. ResNet-18 is 1.4 points less accurate than ViT-S/16 but reaches about 85 fps on the CPU. ConvNeXt-T on the CPU (206\,ms) is an outlier we did not investigate.
 
 \tablefile{rq5_robustness}
@@ -346,7 +346,7 @@ Several patterns are consistent with the facial cues that FACS describes (\cref{
 We formulated real-time facial emotion recognition as supervised classification under distribution shift and compared four learning regimes under one protocol. Task-specific training is needed, the evaluated pretrained models gain most over a scratch CNN when labels are scarce, and modern backbones differ little. Errors follow human disagreement, several Grad-CAM patterns are consistent with FACS cues, and occluding the mouth removes most happiness predictions. The system runs in estimated real time on a laptop and tolerates the tested lighting changes and head tilt, but needs a sharp, close and unoccluded face and degrades strongly under a change of data source. Natural next steps are training on vote distributions, and adapting to the deployment distribution $Q$.
 
 \section*{Team Contributions}
-Vu Thuong Tin: coordination, system and real-time demo, analysis pipeline, deployment experiments (RQ5). Doan Phuong Khang: fair-protocol training (48 GPU runs), report and slides. Le Xuan Nhat Khoi: pilot training on Kaggle, CLIP baselines, Grad-CAM analysis (RQ1, RQ2, RQ4). Bui Nguyen Vu: pilot training on Kaggle, aggregation and statistical analysis (RQ3, RQ5). All members reviewed the report.
+Vu Thuong Tin: coordination, system and real-time demo, analysis pipeline, deployment experiments. Doan Phuong Khang: fair-protocol training (48 GPU runs), report and slides. Le Xuan Nhat Khoi: pilot training on Kaggle, CLIP baselines, learning-regime, sample-complexity and Grad-CAM analyses. Bui Nguyen Vu: pilot training on Kaggle, aggregation and statistical analysis of the error and deployment results. All members reviewed the report.
 
 \bibliography{refs}
 \bibliographystyle{icml2025}
