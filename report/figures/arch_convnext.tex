@@ -1,0 +1,66 @@
+% ConvNeXt-T (timm convnext_tiny.fb_in1k, ImageNet-1k init) at 128 px (configs/fair/convnext_tiny.yaml).
+% Shapes measured on the model: stem Conv4x4/4 -> 32x32x96; stages (3,3,9,3) blocks with
+% 96/192/384/768 channels at 32/16/8/4; downsampling LN + Conv2x2/2; head GAP, LN, Linear 768->8.
+% Grad-CAM layer: stages[-2], 8x8x384 (src/fer/explain.py).
+%   compile: pdflatex arch_convnext.tex
+\documentclass[border=3pt]{standalone}
+\input{preamble.tex}
+\input{archstyle.tex}
+
+\begin{document}
+\begin{tikzpicture}
+% ---------------- main path
+\fmap{in}{0}{0.08}{3.39}{cIn}
+\fmap{s0}{3.25}{0.27}{1.70}{cPool}
+\fmap{s1}{5.0}{0.27}{1.70}{cConv}
+\fmap{s2}{6.75}{0.37}{1.20}{cConv}
+\fmap{s3}{8.3}{0.47}{0.85}{cConv}
+\fmap{s4}{9.8}{0.60}{0.60}{cConv}
+\vect{gap}{11.3}{1.8}{cConv}
+\vect{fc}{12.55}{0.55}{cHead}
+
+\draw[arr] (in-e) -- node[above, lbl, pos=0.45]{Stem} (s0-w);
+\draw[arr] (s0-e) -- (s1-w);
+\draw[arr] (s1-e) -- (s2-w);
+\draw[arr] (s2-e) -- (s3-w);
+\draw[arr] (s3-e) -- (s4-w);
+\draw[arr] (s4-e) -- node[above, lbl]{GAP} (gap-w);
+\draw[arr] (gap-e) -- node[above, lbl]{LN\\Linear} (fc-w);
+\draw[arr] (fc-e) -- ++(0.5,0) node[right, lbl]{8 probs.};
+
+\node[lbl, above=2pt] at (in-t) {Input};
+\node[lbl, anchor=south] at (s0-t |- 0,1.45) {Conv $4{\times}4$/4\\LayerNorm};
+\foreach \n/\k/\b in {s1/1/3, s2/2/3, s3/3/9, s4/4/3}
+  \node[lbl, anchor=south] at (\n-t |- 0,1.45) {Stage \k\\$\b\times$ block};
+\foreach \a/\b in {s1/s2, s2/s3, s3/s4}
+  \node[dim, below=1pt] at ($(\a-e)!0.5!(\b-w)$) {/2};
+
+\def\dimy{-1.95}
+\foreach \n/\t in {in/{$128{\times}128{\times}3$},s0/{$32{\times}32{\times}96$},s1/{$32{\times}32{\times}96$},
+                   s2/{$16{\times}16{\times}192$},s3/{$8{\times}8{\times}384$},s4/{$4{\times}4{\times}768$},gap/{768},fc/{8}}
+  \node[dim] at (\n-b |- 0,\dimy) {\t};
+
+\draw[cam] ($(s3-w)+(-0.12,-0.62)$) rectangle ($(s3-e)+(0.1,0.95)$);
+\node[lbl, text=cCam] at (s3-b |- 0,-2.35) {Grad-CAM layer};
+
+% ---------------- ConvNeXt block
+\begin{scope}[shift={(0.6,-3.75)}, node distance=3.2mm]
+  \node[lbl, anchor=east] (bx) at (0,0) {$H^{l}$};
+  \node[op, right=of bx, fill=cConv!15] (a1) {Depthwise\\Conv $7{\times}7$};
+  \node[op, right=of a1, fill=cConv!15] (a2) {LN};
+  \node[op, right=of a2, fill=cConv!15] (a3) {Linear\\$C\to4C$};
+  \node[op, right=of a3, fill=cConv!15] (a4) {GELU};
+  \node[op, right=of a4, fill=cConv!15] (a5) {Linear\\$4C\to C$};
+  \node[op, right=of a5, fill=cConv!15] (a6) {$\times\gamma$};
+  \node[circle, draw=black!60, inner sep=0.5pt, font=\scriptsize, right=of a6] (plus) {$+$};
+  \node[lbl, right=of plus] (by) {$H^{l+1}=H^{l}+\gamma\odot\mathrm{MLP}\big(\mathrm{LN}(\mathrm{DW}(H^{l}))\big)$};
+  \draw[arr] (bx) -- (a1); \draw[arr] (a1) -- (a2); \draw[arr] (a2) -- (a3); \draw[arr] (a3) -- (a4);
+  \draw[arr] (a4) -- (a5); \draw[arr] (a5) -- (a6); \draw[arr] (a6) -- (plus); \draw[arr] (plus) -- (by);
+  \coordinate (k0) at ($(bx.east)+(0.12,0)$);
+  \draw[arr] (k0) -- ++(0,0.62) coordinate (k1) -- (k1 -| plus.north) -- (plus.north);
+  \node[lbl, above] at ($(k1)!0.5!(k1 -| plus.north)$) {identity skip};
+  \node[lbl, anchor=west, font=\scriptsize\bfseries] at (-0.75,1.25) {ConvNeXt block};
+\end{scope}
+\node[lbl, black!60, anchor=west] at (0,-4.65) {27.8M parameters; backbone initialised from ImageNet-1k, new 8-class head; all weights fine-tuned. Between stages: LN + Conv $2{\times}2$/2.};
+\end{tikzpicture}
+\end{document}

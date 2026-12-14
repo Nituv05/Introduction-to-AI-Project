@@ -1,0 +1,55 @@
+% ============================================================
+% archstyle.tex — shared drawing style for the architecture figures
+% (arch_*.tex, regimes.tex). Shapes in the figures are the real tensor
+% shapes of src/fer/models/factory.py at the input sizes of configs/fair/.
+% ============================================================
+\usepackage[scaled=0.92]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{sansmath}\sansmath
+
+% Roles (Okabe–Ito palette from preamble.tex)
+\colorlet{cConv}{cbBlue}        % convolution / Transformer computation
+\colorlet{cPool}{cbSky}         % pooling, downsampling
+\colorlet{cHead}{cbOrange}      % new 8-class head (always trained from random)
+\colorlet{cCam}{cbVermillion}   % layer used for Grad-CAM (RQ4)
+\colorlet{cIn}{black!35}
+\colorlet{cFrozen}{black!45}
+\colorlet{cScratch}{cbOrange}
+\colorlet{cPre}{cbBlue}
+
+\tikzset{
+  arr/.style={-{Stealth[length=1.6mm]}, line width=0.6pt, black!70},
+  lbl/.style={font=\scriptsize, align=center, inner sep=1pt},
+  dim/.style={font=\scriptsize, black!70, align=center, inner sep=1pt},
+  op/.style={draw=black!60, rounded corners=1.5pt, font=\scriptsize, align=center,
+             minimum height=5mm, inner sep=2pt, fill=white},
+  cam/.style={draw=cCam, dashed, line width=0.9pt, rounded corners=1pt},
+}
+
+% \fmap{name}{x}{thickness}{size}{colour}
+% A feature map drawn as a cuboid: front face thickness x size, depth
+% offset proportional to size (square spatial maps). Defines anchors
+% name-w (left middle), name-e (right middle of the visible box),
+% name-b (below), name-t (above).
+\newcommand{\fmap}[5]{%
+  \pgfmathsetmacro{\fx}{#2}\pgfmathsetmacro{\ft}{#3}\pgfmathsetmacro{\fs}{#4}%
+  \pgfmathsetmacro{\fdx}{0.42*\fs}\pgfmathsetmacro{\fdy}{0.30*\fs}%
+  \filldraw[draw=#5!80!black, line width=0.35pt, fill=#5!55]
+    (\fx,{\fs/2}) -- ++(\ft,0) -- ++(\fdx,\fdy) -- ++(-\ft,0) -- cycle;
+  \filldraw[draw=#5!80!black, line width=0.35pt, fill=#5!75]
+    ({\fx+\ft},{-\fs/2}) -- ++(\fdx,\fdy) -- ++(0,\fs) -- ++(-\fdx,-\fdy) -- cycle;
+  \filldraw[draw=#5!80!black, line width=0.35pt, fill=#5!35]
+    (\fx,{-\fs/2}) rectangle ++(\ft,\fs);
+  \coordinate (#1-w) at (\fx,0);
+  \coordinate (#1-e) at ({\fx+\ft+\fdx},0);
+  \coordinate (#1-b) at ({\fx+(\ft+\fdx)/2},{-\fs/2});
+  \coordinate (#1-t) at ({\fx+(\ft+\fdx)/2},{\fs/2+\fdy});
+  \coordinate (#1-c) at ({\fx+(\ft+\fdx)/2},{\fdy/2});
+}
+
+% \vect{name}{x}{length}{colour}: a 1-D vector (GAP output, logits) drawn as a thin bar
+\newcommand{\vect}[4]{%
+  \filldraw[draw=#4!80!black, line width=0.35pt, fill=#4!45] (#2,{-#3/2}) rectangle ++(0.16,#3);
+  \coordinate (#1-w) at (#2,0); \coordinate (#1-e) at ({#2+0.16},0);
+  \coordinate (#1-b) at ({#2+0.08},{-#3/2}); \coordinate (#1-t) at ({#2+0.08},{#3/2});
+}

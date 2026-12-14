@@ -17,6 +17,7 @@
 \newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
 \newcommand{\tablefile}[1]{\IfFileExists{tables/#1.tex}{\input{tables/#1.tex}}{\todo{run the analysis scripts to create tables/\detokenize{#1}.tex}}}
 \newcommand{\figfile}[2]{\IfFileExists{../results/figures/#1.pdf}{\includegraphics[width=#2]{../results/figures/#1.pdf}}{\fbox{\parbox{0.9\linewidth}{\centering\todo{figure \detokenize{#1}}}}}}
+\newcommand{\archfig}[2]{\IfFileExists{figures/#1.pdf}{\includegraphics[width=#2]{figures/#1.pdf}}{\todo{compile figures/\detokenize{#1}.tex}}}
 \DeclareMathOperator*{\argmax}{arg\,max}
 \DeclareMathOperator{\softmax}{softmax}
 \newcommand{\R}{\mathbb{R}}
@@ -26,6 +27,12 @@
 \newcommand{\Y}{\mathcal{Y}}
 \newcommand{\D}{\mathcal{D}}
 
+\renewcommand{\dbltopfraction}{0.9}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\dblfloatpagefraction}{0.85}
+\renewcommand{\floatpagefraction}{0.85}
+\setcounter{dbltopnumber}{3}
 \icmltitlerunning{Real-Time Facial Emotion Recognition with Transfer Learning}
 
 \begin{document}
@@ -122,7 +129,14 @@ where $Q$ is either $P$ pushed through a capture transformation $T$ (\cref{sec:r
 
 \subsection{Four learning regimes (RQ1)}
 \label{sec:regimes}
-The regimes differ in which parameters are learned from FERPlus labels and where they start.
+The regimes differ in which parameters are learned from FERPlus labels and where they start (\cref{fig:regimes}).
+
+\begin{figure*}[t]
+  \centering
+  \archfig{regimes}{0.82\linewidth}
+  \caption{The four learning regimes of RQ1. They differ only in which parameters are learned from FERPlus labels and where those parameters start.}
+  \label{fig:regimes}
+\end{figure*}
 
 \textbf{(a) No task training: CLIP zero-shot.} CLIP provides an image encoder $g$ and a text encoder $h$. For each emotion $k$ we average the normalised text embeddings of $M=4$ prompts (e.g.\ ``a photo of a \{happy\} face.''), $\bm t_k=\mathrm{norm}\big(\frac1M\sum_{m}\mathrm{norm}(h(\pi_m(k)))\big)$, and classify by scaled cosine similarity,
 \begin{equation}
@@ -140,19 +154,43 @@ a convex problem; $C\in\{0.01,0.1,1,10\}$ is chosen on validation.
 \begin{equation}
 H^{l}=\mathrm{MaxPool}\big(\sigma(\mathrm{BN}(K_2^l*\sigma(\mathrm{BN}(K_1^l*H^{l-1}))))\big),
 \end{equation}
-with $3\times3$ kernels $K^l$, ReLU $\sigma$, batch normalisation and $64,128,256,512$ channels; the logits are $W\,\mathrm{GAP}(H^4)+\bm b$ (4.7M parameters, $48\times48$ input). All weights start at random.
+with $3\times3$ kernels $K^l$, ReLU $\sigma$, batch normalisation and $64,128,256,512$ channels; the logits are $W\,\mathrm{GAP}(H^4)+\bm b$ (4.7M parameters, $48\times48$ input). All weights start at random. \Cref{fig:arch} shows the tensor shapes.
+
+\begin{figure*}[t]
+  \centering
+  \archfig{arch_cnn}{0.8\linewidth}
+  \caption{Scratch CNN with the tensor shapes measured on our implementation (\texttt{src/fer/models/factory.py}) for a $48\times48$ input. Dashed: the layer used for Grad-CAM (RQ4).}
+  \label{fig:arch}
+\end{figure*}
 
 \textbf{(d) Fine-tuning a pretrained model.} A network $f_\theta=W\circ F_{\theta_b}$ whose backbone $\theta_b$ is initialised from ImageNet, $\theta_b^{(0)}=\theta_b^{\mathrm{IN}}$, while its 1000-class head is replaced by a new, randomly initialised $W\in\R^{K\times d}$. \emph{All} of $(\theta_b,W)$ are then trained on FERPlus. The pretrained backbone supplies generic features (edges, textures, parts) that the labels only need to adapt. We use three backbone families:
 \begin{itemize}
-\item \textbf{ResNet-18}~\citep{he2016resnet} (11.2M parameters, $s_m=128$): residual blocks $H^{l+1}=\sigma\big(H^l+\mathcal F(H^l)\big)$, where $\mathcal F$ is two $3\times3$ convolutions.
-\item \textbf{ConvNeXt-T}~\citep{liu2022convnext} (27.8M, $s_m=128$): blocks $H^{l+1}=H^l+\gamma\odot\mathrm{MLP}\big(\mathrm{LN}(\mathrm{DWConv}_{7\times7}(H^l))\big)$, a CNN redesigned after Transformers.
-\item \textbf{ViT-S/16}~\citep{dosovitskiy2021vit,steiner2022augreg} (21.7M, $s_m=224$): the image is cut into $N=196$ patches $\bm x_p^i$ of $16\times16$ pixels, embedded as $\bm Z^0=[\bm z_{\mathrm{cls}};E\bm x_p^1;\dots;E\bm x_p^N]+E_{\mathrm{pos}}$ ($d=384$), and processed by 12 Transformer blocks
+\item \textbf{ResNet-18}~\citep{he2016resnet} (11.2M parameters, $s_m=128$; \cref{fig:cnnpre}a): residual blocks $H^{l+1}=\sigma\big(H^l+\mathcal F(H^l)\big)$, where $\mathcal F$ is two $3\times3$ convolutions, so each block learns a correction to its input.
+\item \textbf{ConvNeXt-T}~\citep{liu2022convnext} (27.8M, $s_m=128$; \cref{fig:cnnpre}b): a CNN redesigned after Transformers, with blocks $H^{l+1}=H^l+\gamma\odot\mathrm{MLP}\big(\mathrm{LN}(\mathrm{DWConv}_{7\times7}(H^l))\big)$.
+\item \textbf{ViT-S/16}~\citep{dosovitskiy2021vit,steiner2022augreg} (21.7M, $s_m=224$; \cref{fig:vit}): the image is cut into $N=196$ patches $\bm x_p^i$ of $16\times16$ pixels, embedded as $\bm Z^0=[\bm z_{\mathrm{cls}};E\bm x_p^1;\dots;E\bm x_p^N]+E_{\mathrm{pos}}$ ($d=384$), and processed by 12 Transformer blocks
 \begin{align}
 \bm Z'&=\bm Z^{l-1}+\mathrm{MSA}(\mathrm{LN}(\bm Z^{l-1})),\nonumber\\
 \bm Z^{l}&=\bm Z'+\mathrm{MLP}(\mathrm{LN}(\bm Z')),
 \end{align}
-with 6-head self-attention $\mathrm{Attn}(Q,K,V)=\softmax\big(QK^\top/\sqrt{d_h}\big)V$. Every patch can attend to every other one from the first layer, so the receptive field is the whole face.
+with 6-head self-attention $\mathrm{Attn}(Q,K,V)=\softmax\big(QK^\top/\sqrt{d_h}\big)V$. Every patch can attend to every other one from the first block, so the receptive field is the whole face; the class is read from the [CLS] token.
 \end{itemize}
+
+\begin{figure*}[t]
+  \centering
+  \begin{tabular}{@{}l@{\hspace{3pt}}c@{}}
+  \raisebox{2.6cm}{\small (a)} & \archfig{arch_resnet}{0.68\linewidth}\\
+  \raisebox{2.6cm}{\small (b)} & \archfig{arch_convnext}{0.68\linewidth}
+  \end{tabular}
+  \caption{Pretrained convolutional backbones at $128\times128$, with measured tensor shapes: (a) ResNet-18, (b) ConvNeXt-T. Dashed: the layer used for Grad-CAM.}
+  \label{fig:cnnpre}
+\end{figure*}
+
+\begin{figure*}[t]
+  \centering
+  \archfig{arch_vit}{0.92\linewidth}
+  \caption{ViT-S/16 as implemented (\texttt{timm} \texttt{vit\_small\_patch16\_224}) at $224\times224$: 196 patch tokens plus a [CLS] token pass through 12 Transformer blocks; the class is predicted from [CLS]. Dashed: the tokens used for Grad-CAM (RQ4).}
+  \label{fig:vit}
+\end{figure*}
 
 \subsection{Training objective and optimisation}
 All trained models (c, d) minimise the label-smoothed cross-entropy
@@ -188,7 +226,7 @@ Let $A^c\in\R^{h\times w}$ be channel $c$ of a feature map and $s_y$ the logit o
 \alpha_c=\frac1{hw}\sum_{u}\frac{\partial s_y}{\partial A^c_u},\qquad L=\mathrm{ReLU}\Big(\sum_c\alpha_cA^c\Big),
 \label{eq:gradcam}
 \end{equation}
-upsampled to the input and divided by its maximum. We use the penultimate CNN stage ($12\times12$ for the scratch CNN, $8\times8$ for ResNet-18 and ConvNeXt-T) and, for ViT, the 196 patch tokens of the last block reshaped to $14\times14$. For a facial region $\mathcal R$ (eyes, brows, nose, mouth: convex hulls of MediaPipe Face Mesh landmarks~\citep{kartynnik2019facemesh} on an upscaled face) and image domain $\Omega$, the \emph{heat density}
+upsampled to the input and divided by its maximum. We use the penultimate CNN stage ($12\times12$ for the scratch CNN, $8\times8$ for ResNet-18 and ConvNeXt-T) and, for ViT, the 196 patch tokens entering the last block (after its first LayerNorm) reshaped to $14\times14$ (dashed in \cref{fig:arch,fig:cnnpre,fig:vit}). For a facial region $\mathcal R$ (eyes, brows, nose, mouth: convex hulls of MediaPipe Face Mesh landmarks~\citep{kartynnik2019facemesh} on an upscaled face) and image domain $\Omega$, the \emph{heat density}
 \begin{equation}
 \delta(\mathcal R)=\frac{\sum_{u\in\mathcal R}L(u)\,/\,\sum_{u\in\Omega}L(u)}{|\mathcal R|\,/\,|\Omega|}
 \label{eq:density}

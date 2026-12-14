@@ -59,3 +59,5 @@ report/*.fls
 report/*.fdb_latexmk
 results/rq5/conditions_strip.png
 results/demo/
+report/figures/*.aux
+report/figures/*.log

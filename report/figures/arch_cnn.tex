@@ -1,0 +1,62 @@
+% Scratch CNN (VGGStyleCNN in src/fer/models/factory.py), 48x48 grayscale input.
+% Shapes measured on the model: 48x48x64 -> 24 -> 12 -> 6 -> 3x3x512 -> GAP 512 -> 8.
+% Grad-CAM layer (src/fer/explain.py, layer="mid"): features[19], end of block 3, 12x12x256.
+%   compile: pdflatex arch_cnn.tex
+\documentclass[border=3pt]{standalone}
+\input{preamble.tex}
+\input{archstyle.tex}
+
+\begin{document}
+\begin{tikzpicture}
+% --- feature maps: \fmap{name}{x}{thickness ~ channels}{size ~ sqrt(H)}{colour}
+\fmap{in}{0}{0.06}{2.91}{cIn}
+\node[lbl, above=2pt] at (in-t) {Input};
+\fmap{c1}{1.9}{0.22}{2.91}{cConv}
+\fmap{p1}{3.48}{0.22}{2.06}{cPool}
+\fmap{c2}{5.15}{0.32}{2.06}{cConv}
+\fmap{p2}{6.48}{0.32}{1.45}{cPool}
+\fmap{c3}{8.05}{0.42}{1.45}{cConv}
+\fmap{p3}{9.22}{0.42}{1.03}{cPool}
+\fmap{c4}{10.75}{0.52}{1.03}{cConv}
+\fmap{p4}{11.85}{0.52}{0.73}{cPool}
+\vect{gap}{13.35}{1.9}{cConv}
+\vect{fc}{14.55}{0.55}{cHead}
+
+% --- arrows between stages
+\draw[arr] (in-e) -- (c1-w);
+\draw[arr] (p1-e) -- (c2-w);
+\draw[arr] (p2-e) -- (c3-w);
+\draw[arr] (p3-e) -- (c4-w);
+\draw[arr] (p4-e) -- node[above, lbl]{GAP} (gap-w);
+\draw[arr] (gap-e) -- node[above, lbl]{Dropout\\Linear} (fc-w);
+\draw[arr] (fc-e) -- ++(0.55,0) node[right, lbl]{8 probs.\\(softmax)};
+
+% --- shapes on one baseline under the maps
+\def\dimy{-1.78}
+\foreach \n/\t in {in/{$48{\times}48{\times}1$},c1/{$48{\times}48{\times}64$},p1/{$24{\times}24{\times}64$},
+                   c2/{$24{\times}24{\times}128$},p2/{$12{\times}12{\times}128$},c3/{$12{\times}12{\times}256$},
+                   p3/{$6{\times}6{\times}256$},c4/{$6{\times}6{\times}512$},p4/{$3{\times}3{\times}512$},gap/{512},fc/{8}}
+  \node[dim] at (\n-b |- 0,\dimy) {\t};
+
+% --- block labels above (horizontal brackets)
+\foreach \c/\p/\k in {c1/p1/1, c2/p2/2, c3/p3/3, c4/p4/4} {
+  \draw[black!55, line width=0.4pt] ($(\c-t)+(-0.3,0.18)$) -- ($(\c-t -| \p-t)+(0.3,0.18)$);
+  \node[lbl, above] at ($($(\c-t)!0.5!(\c-t -| \p-t)$)+(0,0.18)$) {Block \k};
+}
+
+% --- Grad-CAM layer
+\draw[cam] ($(c3-w)+(-0.12,-0.86)$) rectangle ($(c3-e)+(0.1,1.18)$);
+\node[lbl, text=cCam] at (c3-b |- 0,-2.2) {Grad-CAM layer};
+
+% --- legend
+\begin{scope}[shift={(0.2,-2.85)}]
+  \filldraw[draw=cConv!80!black, fill=cConv!45] (0,0) rectangle ++(0.28,0.2);
+  \node[lbl, right] at (0.32,0.1) {Block: $2\times$(Conv $3{\times}3$ -- BatchNorm -- ReLU)};
+  \filldraw[draw=cPool!80!black, fill=cPool!45] (5.4,0) rectangle ++(0.28,0.2);
+  \node[lbl, right] at (5.72,0.1) {Max-pool $2{\times}2$};
+  \filldraw[draw=cHead!80!black, fill=cHead!45] (8.0,0) rectangle ++(0.28,0.2);
+  \node[lbl, right] at (8.32,0.1) {8-class head};
+  \node[lbl, right, black!60] at (10.4,0.1) {4.7M parameters, all trained from random init};
+\end{scope}
+\end{tikzpicture}
+\end{document}

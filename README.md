@@ -123,6 +123,7 @@ src/fer/
 scripts/            data download, grid runner, external-set preparation, analysis
 notebooks/          Kaggle training notebook
 demo/app.py         webcam demo; gallery.py / export_html.py: demo on images
+report/figures/     TikZ architecture diagrams (bash scripts/build_figures.sh)
 report/             paper (LaTeX), slides, generated tables
 docs/PLAN.md        plan and scope; docs/TASKS.md: per-member tasks
 ```

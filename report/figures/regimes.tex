@@ -1,0 +1,81 @@
+% The four learning regimes compared in RQ1 (src/fer/clip_eval.py, src/fer/train.py):
+% which parameters are learned from FERPlus labels, and where they start.
+%   compile: pdflatex regimes.tex
+\documentclass[border=3pt]{standalone}
+\input{preamble.tex}
+\input{archstyle.tex}
+
+\tikzset{
+  blk/.style={draw, rounded corners=2pt, align=center, font=\scriptsize, minimum width=2.6cm, minimum height=7.5mm, line width=0.6pt},
+  frozen/.style={blk, draw=cFrozen, fill=cFrozen!12, dashed},
+  scratch/.style={blk, draw=cScratch!90!black, fill=cScratch!25},
+  pre/.style={blk, draw=cPre!90!black, fill=cPre!22},
+  io/.style={font=\scriptsize, align=center},
+  ttl/.style={font=\scriptsize\bfseries, align=center},
+}
+
+\begin{document}
+\begin{tikzpicture}[node distance=4.5mm]
+% rows: input y=0, first block y=-1.15, second block y=-2.35, output y=-3.3, note y=-3.75
+% (a) CLIP zero-shot
+\begin{scope}[shift={(0,0)}]
+  \node[ttl] at (0,1.0) {(a) No task training\\CLIP zero-shot};
+  \node[io] (xa) at (-0.8,0) {face $x$};
+  \node[io] (pa) at (0.85,0) {prompts, e.g.\ ``a photo\\of a \{happy\} face.''};
+  \node[frozen, minimum width=1.45cm] (ga) at (-0.8,-1.15) {image\\encoder $g$};
+  \node[frozen, minimum width=1.45cm] (ha) at (0.85,-1.15) {text\\encoder $h$};
+  \node[blk, draw=black!50, fill=white] (ca) at (0,-2.35) {cosine similarity\\$\tau\langle\bar g(x),\bm t_k\rangle$};
+  \draw[arr] (xa) -- (ga); \draw[arr] (pa) -- (ha);
+  \draw[arr] (ga) -- (ca); \draw[arr] (ha) -- (ca);
+  \node[io] (oa) at (0,-3.3) {8 probs.};
+  \draw[arr] (ca) -- (oa);
+  \node[io, text=black!65, anchor=north] at (0,-3.55) {learned from labels:\\\textbf{nothing}};
+\end{scope}
+
+% (b) linear probe
+\begin{scope}[shift={(4.2,0)}]
+  \node[ttl] at (0,1.0) {(b) Linear probe\\on frozen CLIP features};
+  \node[io] (xb) at (0,0) {face $x$};
+  \node[frozen] (gb) at (0,-1.15) {CLIP image encoder $g$};
+  \node[scratch] (wb) at (0,-2.35) {linear layer $W$\\(logistic regression)};
+  \draw[arr] (xb) -- (gb); \draw[arr] (gb) -- node[right, io]{$\bm z\in\mathbb R^{512}$} (wb);
+  \node[io] (ob) at (0,-3.3) {8 probs.};
+  \draw[arr] (wb) -- (ob);
+  \node[io, text=black!65, anchor=north] at (0,-3.55) {learned from labels:\\$8\times512+8$ weights};
+\end{scope}
+
+% (c) scratch
+\begin{scope}[shift={(8.4,0)}]
+  \node[ttl] at (0,1.0) {(c) Train from scratch\\VGG-style CNN};
+  \node[io] (xc) at (0,0) {face $x$};
+  \node[scratch] (gc) at (0,-1.15) {CNN backbone\\random init};
+  \node[scratch] (wc) at (0,-2.35) {8-class head\\random init};
+  \draw[arr] (xc) -- (gc); \draw[arr] (gc) -- (wc);
+  \node[io] (oc) at (0,-3.3) {8 probs.};
+  \draw[arr] (wc) -- (oc);
+  \node[io, text=black!65, anchor=north] at (0,-3.55) {learned from labels:\\all 4.7M weights};
+\end{scope}
+
+% (d) fine-tuning
+\begin{scope}[shift={(12.6,0)}]
+  \node[ttl] at (0,1.0) {(d) Fine-tune a pretrained model\\ResNet-18, ConvNeXt-T, ViT-S/16};
+  \node[io] (xd) at (0,0) {face $x$};
+  \node[pre] (gd) at (0,-1.15) {backbone\\ImageNet init};
+  \node[scratch] (wd) at (0,-2.35) {new 8-class head\\random init};
+  \draw[arr] (xd) -- (gd); \draw[arr] (gd) -- (wd);
+  \node[io] (od) at (0,-3.3) {8 probs.};
+  \draw[arr] (wd) -- (od);
+  \node[io, text=black!65, anchor=north] at (0,-3.55) {learned from labels:\\all 11--28M weights};
+\end{scope}
+
+% legend
+\begin{scope}[shift={(2.6,-4.75)}]
+  \node[frozen, minimum width=6mm, minimum height=3.5mm] (l1) at (0,0) {};
+  \node[io, right=1mm of l1] {frozen (not updated)};
+  \node[scratch, minimum width=6mm, minimum height=3.5mm] (l2) at (3.4,0) {};
+  \node[io, right=1mm of l2] {random init, trained};
+  \node[pre, minimum width=6mm, minimum height=3.5mm] (l3) at (6.6,0) {};
+  \node[io, right=1mm of l3] {ImageNet init, trained (fine-tuned)};
+\end{scope}
+\end{tikzpicture}
+\end{document}

@@ -30,6 +30,7 @@
 \newcommand{\tab}[1]{\IfFileExists{../report/tables/#1.tex}{{\renewenvironment{table}[1][]{}{}\renewcommand{\caption}[1]{}\renewcommand{\label}[1]{}\input{../report/tables/#1.tex}}}{{\color{hustred}[run scripts to create \detokenize{#1}]}}}
 \DeclareMathOperator*{\argmax}{arg\,max}
 \DeclareMathOperator{\softmax}{softmax}
+\newcommand{\arch}[2]{\IfFileExists{../report/figures/#1.pdf}{\includegraphics[width=#2]{../report/figures/#1.pdf}}{{\color{hustred}[compile report/figures/\detokenize{#1}.tex]}}}
 \newcommand{\pending}[1]{{\color{hustred}\bfseries [#1]}}
 
 \title{Real-Time Facial Emotion Recognition with Transfer Learning}
@@ -128,6 +129,29 @@ We build the system from standard models and study \textbf{how and why} they wor
 \end{columns}
 \end{frame}
 
+\begin{frame}{Problem formulation}
+\begin{columns}[T]
+\column{0.52\textwidth}
+\small
+\begin{itemize}
+  \item \textbf{Input:} a face crop $x$, $48{\times}48$ grayscale.
+  \item \textbf{Output:} probabilities over $K=8$ emotions; prediction $\hat y=\arg\max_k f_\theta(x)_k$.
+  \item \textbf{Label} from 10 votes (FERPlus majority rule):
+\end{itemize}
+\[
+y=\arg\max_j\tilde v_j\ \ \text{if}\ \ \tilde v_y>\tfrac12\textstyle\sum_j\tilde v_j
+\]
+{\scriptsize\color{mut} $\tilde v_j$: votes for emotion $j$ after removing single votes; otherwise the image is dropped.}
+\column{0.45\textwidth}
+\small
+\begin{itemize}
+  \item \textbf{Train} on FERPlus ($P$), but \textbf{deploy} on a webcam ($Q\neq P$): different light, focus, distance, people.
+  \item So we measure accuracy on the FERPlus test set \emph{and} under shifts of the input (Q5).
+  \item Classes are imbalanced $\Rightarrow$ we report \textbf{macro-F1} next to accuracy.
+\end{itemize}
+\end{columns}
+\end{frame}
+
 \begin{frame}{The system: from webcam frame to emotion}
 \centering
 \begin{tikzpicture}[node distance=0.45cm, box/.style={draw=hustprimary, line width=0.8pt, rounded corners=2pt, align=center, font=\small, minimum height=1.25cm, text width=2.05cm, fill=white}, ar/.style={-{Latex[length=2mm]}, line width=0.9pt, hustred}]
@@ -155,126 +179,99 @@ We build the system from standard models and study \textbf{how and why} they wor
 \end{columns}
 \end{frame}
 
-\begin{frame}{Problem formulation}
+\begin{frame}{Method: four ways to use the labels (Q1)}
+\centering
+\arch{regimes}{0.86\textwidth}
+
+\vspace{4pt}
+\small
 \begin{columns}[T]
-\column{0.53\textwidth}
-\small
-\textbf{Data.} Face $x\in\mathcal X=[0,255]^{48\times48}$, votes $\bm v\in\mathbb N^{10}$ (8 emotions + unknown + not a face).
+\column{0.48\textwidth}
+\begin{itemize}
+  \item From (a) to (d), more of the model is learned from FERPlus labels.
+\end{itemize}
+\column{0.48\textwidth}
+\begin{itemize}
+  \item \textbf{Not plug-and-play:} in (d) the new head \emph{and every backbone weight} are trained.
+\end{itemize}
+\end{columns}
+\end{frame}
 
-\vspace{4pt}
-\textbf{Label} (FERPlus majority rule): drop single votes, $\tilde v_j=v_j\,\mathbb 1[v_j>1]$, keep
-\[
-y=\argmax_j\tilde v_j \quad\text{iff}\quad \tilde v_y>\tfrac12\textstyle\sum_j\tilde v_j,\ \ y\le 8.
-\]
-Agreement $a=\max_k\bar v_k$ (vote share of the winner).
+\begin{frame}{Architecture \textbullet{} CNN trained from scratch}
+\centering
+\arch{arch_cnn}{0.88\textwidth}
 
-\vspace{4pt}
-\textbf{Classifier.} $f_\theta:\mathcal X\to\Delta^{7}$, \ $\hat y(x)=\argmax_k f_\theta(x)_k$.
-\column{0.44\textwidth}
+\vspace{2pt}
 \small
-\textbf{Goal.} Small risk on the benchmark \emph{and} on the webcam:
+\begin{columns}[T]
+\column{0.48\textwidth}
+\begin{itemize}
+  \item Each max-pool halves the map: $48\to24\to12\to6\to3$.
+\end{itemize}
+\column{0.48\textwidth}
+\begin{itemize}
+  \item Native $48{\times}48$ input; every weight starts random.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Architecture \textbullet{} ResNet-18 (pretrained on ImageNet)}
+\centering
+\arch{arch_resnet}{0.72\textwidth}
+
+\vspace{2pt}
+{\small Skip connections: each block learns a \emph{correction} to its input, which lets deep networks train.}
+\end{frame}
+
+\begin{frame}{Architecture \textbullet{} ConvNeXt-T (pretrained on ImageNet)}
+\centering
+\arch{arch_convnext}{0.72\textwidth}
+
+\vspace{2pt}
+{\small A CNN redesigned with Transformer ideas: large $7{\times}7$ depthwise kernels, LayerNorm, an inverted MLP.}
+\end{frame}
+
+\begin{frame}{Architecture \textbullet{} ViT-S/16 (pretrained on ImageNet-21k)}
+\centering
+\arch{arch_vit}{\textwidth}
+
+\vspace{8pt}
+\small
+\begin{columns}[T]
+\column{0.48\textwidth}
+\begin{itemize}
+  \item No convolutions after the patch embedding: the face is a sequence of 196 patch tokens.
+\end{itemize}
+\column{0.48\textwidth}
+\begin{itemize}
+  \item Self-attention lets every patch use every other patch from block 1: global view of the face.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Method: how every model is trained (fair protocol)}
+\begin{columns}[T]
+\column{0.52\textwidth}
+\small
+\textbf{Loss:} cross-entropy with label smoothing ($\varepsilon=0.1$)
 \[
-R_P(\theta)=\Pr_{P}[\hat y\neq y],\qquad R_Q(\theta)=\Pr_{Q}[\hat y\neq y],
+\mathcal L=-\sum_{k=1}^{8} q_k\log f_\theta(x)_k,\quad q_k=(1-\varepsilon)\,\mathbb 1[k=y]+\tfrac{\varepsilon}{8}
 \]
-$P$: FERPlus, \ $Q$: deployment (capture transformations $T$, or a new data source).
+{\scriptsize\color{mut} Softer targets: labels are noisy votes, so the model should not be 100\% sure.}
 
 \vspace{6pt}
-\textbf{Metrics.} Accuracy and macro-F1
-\[
-\tfrac1K\textstyle\sum_k \frac{2P_kR_k}{P_k+R_k},
-\]
-since classes are very imbalanced.
-\end{columns}
-\end{frame}
-
-\begin{frame}{Method: four ways to use the labels (Q1)}
+\begin{itemize}
+  \item AdamW, weight decay 0.05; 5\% warm-up, then cosine decay of the learning rate.
+  \item Augmentation: random crop (80--100\%), flip, rotation $\pm10^\circ$.
+\end{itemize}
+\column{0.45\textwidth}
+\begin{block}{Same recipe for every model}
 \small
-\begin{columns}[T]
-\column{0.5\textwidth}
-\textbf{(a) No training} \textemdash{} CLIP zero-shot
-\[
-f(x)_k=\softmax_k\big(\tau\langle \bar g(x),\bm t_k\rangle\big)
-\]
-$\bm t_k$: mean text embedding of 4 prompts, e.g.\ ``a photo of a \{happy\} face.''
-
-\vspace{5pt}
-\textbf{(b) Linear probe} \textemdash{} frozen CLIP features $\bm z=\bar g(x)$
-\[
-\min_{W,\bm b}\ \tfrac12\|W\|_F^2+C\textstyle\sum_n\ell_{\mathrm{CE}}(W\bm z_n+\bm b,y_n)
-\]
-\column{0.48\textwidth}
-\textbf{(c) From scratch} \textemdash{} VGG-style CNN (4.7M)
-\[
-H^{l}=\mathrm{Pool}\,\sigma\,\mathrm{BN}\big(K_2^l*\sigma\,\mathrm{BN}(K_1^l*H^{l-1})\big)
-\]
-\textbf{(d) Fine-tuning} \textemdash{} $f_\theta=W\circ F_{\theta_b}$
-\[
-\theta_b^{(0)}=\theta_b^{\text{ImageNet}},\quad W^{(0)}\ \text{random},\quad\text{train all }(\theta_b,W)
-\]
-\end{columns}
-\vspace{4pt}
-{\color{hustred}\bfseries Not plug-and-play:} ImageNet features know edges and shapes, not emotions; the new head and \emph{every} backbone weight are learned from FERPlus labels.
-\end{frame}
-
-\begin{frame}{Method: three pretrained backbones}
-\small
-\begin{columns}[T]
-\column{0.32\textwidth}
-\textbf{ResNet-18} {\color{mut}(11.2M, 128 px)}
-\[
-H^{l+1}=\sigma\big(H^l+\mathcal F(H^l)\big)
-\]
-Residual blocks: each layer learns a correction to its input.
-\column{0.32\textwidth}
-\textbf{ConvNeXt-T} {\color{mut}(27.8M, 128 px)}
-\begin{align*}
-U&=\mathrm{LN}\big(\mathrm{DW}_{7\times7}(H^l)\big)\\
-H^{l+1}&=H^l+\gamma\odot\mathrm{MLP}(U)
-\end{align*}
-A CNN redesigned after Transformers: large kernels, LayerNorm.
-\column{0.32\textwidth}
-\textbf{ViT-S/16} {\color{mut}(21.7M, 224 px)}
-
-196 patches of $16{\times}16$ px $\to$ tokens ($d=384$), 12 blocks:
-\[
-\bm Z'=\bm Z+\mathrm{MSA}(\mathrm{LN}(\bm Z))
-\]
-\[
-\mathrm{Attn}(Q,K,V)=\softmax\!\Big(\tfrac{QK^\top}{\sqrt{d_h}}\Big)V
-\]
-Every patch sees the whole face from layer 1.
-\end{columns}
-\end{frame}
-
-\begin{frame}{Method: training objective and fair protocol}
-\small
-\begin{columns}[T]
-\column{0.54\textwidth}
-\textbf{Label-smoothed cross-entropy} ($\varepsilon=0.1$, $K=8$)
-\[
-\mathcal L(\theta)=-\tfrac1{|B|}\textstyle\sum_{(x,y)\in B}\sum_k q_k(y)\log f_\theta\big(\phi(A(x))\big)_k
-\]
-\[
-q_k(y)=(1-\varepsilon)\,\mathbb 1[k=y]+\varepsilon/K
-\]
-$A$: random crop 80--100\%, flip, rotation $\pm10^\circ$.
-
-\vspace{3pt}
-\textbf{AdamW} with decoupled weight decay $\lambda=0.05$
-\[
-\theta_{t+1}=\theta_t-\eta_t\big(\hat{\bm m}_t/(\sqrt{\hat{\bm s}_t}+\epsilon)+\lambda\theta_t\big)
-\]
-5\% linear warm-up, then $\eta_t=\tfrac{\eta_{\max}}2\big(1+\cos\pi\tfrac{t-T_w}{T-T_w}\big)$.
-\column{0.43\textwidth}
-\textbf{Model selection} (validation only)
-\[
-\eta^\star=\argmax_{\eta\in G}\max_e \mathrm{Acc}_{\mathrm{val}}(\theta_e(\eta))
-\]
-$G=\{3\!\cdot\!10^{-5},10^{-4},3\!\cdot\!10^{-4},10^{-3}\}$, early stopping (patience 8).
-
-\vspace{4pt}
-\begin{block}{Fair protocol}
-\scriptsize Same data, augmentation, loss, optimiser, budget (30 epochs, batch 64) and selection rule for every model; only $\eta_{\max}$ is tuned. 3 seeds per model; the test set is used once.
+\begin{itemize}
+  \item Same data, loss, optimiser, 30-epoch budget, batch 64, early stopping.
+  \item \textbf{Only} the learning rate is chosen, from $\{3\!\cdot\!10^{-5}, 10^{-4}, 3\!\cdot\!10^{-4}, 10^{-3}\}$, on validation.
+  \item 3 seeds per model; the test set is used once.
+\end{itemize}
 \end{block}
 \end{columns}
 \end{frame}
@@ -282,30 +279,26 @@ $G=\{3\!\cdot\!10^{-5},10^{-4},3\!\cdot\!10^{-4},10^{-3}\}$, early stopping (pat
 \begin{frame}{Method: tools to understand the model (Q2--Q5)}
 \small
 \begin{columns}[T]
-\column{0.5\textwidth}
-\textbf{Q2 Sample complexity:} nested class-stratified subsets $S_{1\%}\subset S_{5\%}\subset\dots\subset S_{100\%}$, at least 1{,}500 updates each.
-
-\vspace{3pt}
-\textbf{Q3 Model vs.\ humans:}
-\[
-M_{ij}=\tfrac{C_{ij}}{\sum_{j'}C_{ij'}},\qquad H_{ij}=\tfrac1{n_i}\textstyle\sum_{n:y_n=i}\bar v_{nj}
-\]
-Spearman $\rho$ over the 56 off-diagonal pairs of $(M,H)$.
-
-\vspace{3pt}
-\textbf{Statistics:} McNemar $\chi^2=\frac{(|b-c|-1)^2}{b+c}$ and paired bootstrap (2{,}000 resamples), all $3\times3$ seed pairs.
 \column{0.48\textwidth}
-\textbf{Q4 Grad-CAM and region density:}
+\textbf{Q3 \textbullet{} Errors vs.\ human votes}
 \[
-\alpha_c=\tfrac1{hw}\textstyle\sum_u\frac{\partial s_y}{\partial A^c_u},\quad L=\mathrm{ReLU}\big(\sum_c\alpha_cA^c\big)
+H_{ij}=\text{mean share of votes for } j \text{ on images labelled } i
 \]
-\[
-\delta(\mathcal R)=\frac{\sum_{u\in\mathcal R}L(u)\,/\sum_{u}L(u)}{|\mathcal R|\,/\,|\Omega|}
-\]
-$\delta>1$: region $\mathcal R$ (eyes, brows, nose, mouth) is used more than its area implies.
+$M_{ij}$: share of images labelled $i$ that the model predicts as $j$.\\
+Spearman $\rho$ between the off-diagonal entries of $M$ and $H$.
 
-\vspace{3pt}
-\textbf{Q5 Deployment:} $\Delta_T=\mathrm{Acc}(f\circ T)-\mathrm{Acc}(f)$ for 9 capture maps $T$ (light, blur, noise, distance, tilt, occlusion); occlusion is an \emph{intervention} that tests Q4.
+\vspace{6pt}
+\textbf{Q2} \textbullet{} retrain on nested subsets $1\%\subset5\%\subset\dots\subset100\%$.\\
+\textbf{Statistics} \textbullet{} McNemar test + paired bootstrap, all $3{\times}3$ seed pairs.
+\column{0.5\textwidth}
+\textbf{Q4 \textbullet{} Where the model looks:} Grad-CAM, then
+\[
+\delta(\text{region})=\frac{\text{share of Grad-CAM heat in region}}{\text{share of image area}}
+\]
+$\delta>1$: the region (eyes, brows, nose, mouth) is used more than its size implies.
+
+\vspace{6pt}
+\textbf{Q5 \textbullet{} Deployment:} change in accuracy after 9 webcam-like changes (light, blur, noise, distance, tilt, covering eyes or mouth). Covering a region \emph{tests} Q4 causally.
 \end{columns}
 \end{frame}
 

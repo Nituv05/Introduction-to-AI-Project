@@ -1,0 +1,63 @@
+% ResNet-18 (timm resnet18.a1_in1k, ImageNet-1k init) at 128 px (configs/fair/resnet18.yaml).
+% Shapes measured on the model: stem 32x32x64, stages 32/16/8/4 with 64/128/256/512 channels,
+% GAP 512, new Linear 512->8. Grad-CAM layer: layer3[-1], 8x8x256 (src/fer/explain.py).
+%   compile: pdflatex arch_resnet.tex
+\documentclass[border=3pt]{standalone}
+\input{preamble.tex}
+\input{archstyle.tex}
+
+\begin{document}
+\begin{tikzpicture}
+% ---------------- main path
+\fmap{in}{0}{0.08}{3.39}{cIn}
+\fmap{s0}{3.25}{0.22}{1.70}{cPool}
+\fmap{s1}{5.0}{0.22}{1.70}{cConv}
+\fmap{s2}{6.75}{0.32}{1.20}{cConv}
+\fmap{s3}{8.3}{0.42}{0.85}{cConv}
+\fmap{s4}{9.75}{0.52}{0.60}{cConv}
+\vect{gap}{11.25}{1.7}{cConv}
+\vect{fc}{12.35}{0.55}{cHead}
+
+\draw[arr] (in-e) -- node[above, lbl, pos=0.45]{Stem} (s0-w);
+\draw[arr] (s0-e) -- (s1-w);
+\draw[arr] (s1-e) -- (s2-w);
+\draw[arr] (s2-e) -- (s3-w);
+\draw[arr] (s3-e) -- (s4-w);
+\draw[arr] (s4-e) -- node[above, lbl]{GAP} (gap-w);
+\draw[arr] (gap-e) -- node[above, lbl]{Linear} (fc-w);
+\draw[arr] (fc-e) -- ++(0.5,0) node[right, lbl]{8 probs.};
+
+\node[lbl, above=2pt] at (in-t) {Input};
+\node[lbl, anchor=south] at (s0-t |- 0,1.45) {Conv $7{\times}7$/2\\BN, ReLU\\MaxPool/2};
+\foreach \n/\k in {s1/1, s2/2, s3/3, s4/4}
+  \node[lbl, anchor=south] at (\n-t |- 0,1.45) {Stage \k\\$2\times$ block};
+
+\def\dimy{-1.95}
+\foreach \n/\t in {in/{$128{\times}128{\times}3$},s0/{$32{\times}32{\times}64$},s1/{$32{\times}32{\times}64$},
+                   s2/{$16{\times}16{\times}128$},s3/{$8{\times}8{\times}256$},s4/{$4{\times}4{\times}512$},gap/{512},fc/{8}}
+  \node[dim] at (\n-b |- 0,\dimy) {\t};
+
+\draw[cam] ($(s3-w)+(-0.12,-0.62)$) rectangle ($(s3-e)+(0.1,0.95)$);
+\node[lbl, text=cCam] at (s3-b |- 0,-2.35) {Grad-CAM layer};
+
+% ---------------- residual block (BasicBlock)
+\begin{scope}[shift={(0.6,-3.75)}, node distance=3.5mm]
+  \node[lbl, anchor=east] (bx) at (0,0) {$H^{l}$};
+  \node[op, right=of bx, fill=cConv!15] (a1) {Conv $3{\times}3$};
+  \node[op, right=of a1, fill=cConv!15] (a2) {BN};
+  \node[op, right=of a2, fill=cConv!15] (a3) {ReLU};
+  \node[op, right=of a3, fill=cConv!15] (a4) {Conv $3{\times}3$};
+  \node[op, right=of a4, fill=cConv!15] (a5) {BN};
+  \node[circle, draw=black!60, inner sep=0.5pt, font=\scriptsize, right=of a5] (plus) {$+$};
+  \node[op, right=of plus, fill=cConv!15] (a6) {ReLU};
+  \node[lbl, right=of a6] (by) {$H^{l+1}=\sigma\big(H^{l}+\mathcal F(H^{l})\big)$};
+  \draw[arr] (bx) -- (a1); \draw[arr] (a1) -- (a2); \draw[arr] (a2) -- (a3); \draw[arr] (a3) -- (a4);
+  \draw[arr] (a4) -- (a5); \draw[arr] (a5) -- (plus); \draw[arr] (plus) -- (a6); \draw[arr] (a6) -- (by);
+  \coordinate (k0) at ($(bx.east)+(0.12,0)$);
+  \draw[arr] (k0) -- ++(0,0.55) coordinate (k1) -- (k1 -| plus.north) -- (plus.north);
+  \node[lbl, above] at ($(k1)!0.5!(k1 -| plus.north)$) {identity skip (Conv $1{\times}1$/2 when the stage downsamples)};
+  \node[lbl, anchor=west, font=\scriptsize\bfseries] at (-0.75,1.25) {Residual block (BasicBlock)};
+\end{scope}
+\node[lbl, black!60, anchor=west] at (0,-4.55) {11.2M parameters; backbone initialised from ImageNet-1k, new 8-class head; all weights fine-tuned.};
+\end{tikzpicture}
+\end{document}

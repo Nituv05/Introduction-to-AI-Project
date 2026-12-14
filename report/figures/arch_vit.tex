@@ -1,0 +1,67 @@
+% ViT-S/16 (timm vit_small_patch16_224.augreg_in21k_ft_in1k) at 224 px (configs/fair/vit_small.yaml).
+% Measured: patch embedding -> 196x384 tokens (+ [CLS]), 12 blocks, 6 heads (d_h = 64),
+% MLP 384->1536->384, classifier on the [CLS] token (global_pool='token'), Linear 384->8.
+% Grad-CAM (src/fer/explain.py): output of blocks[-1].norm1, i.e. the 196 patch tokens entering
+% the last block's attention, reshaped to 14x14.
+%   compile: pdflatex arch_vit.tex
+\documentclass[border=3pt]{standalone}
+\input{preamble.tex}
+\input{archstyle.tex}
+
+\begin{document}
+\begin{tikzpicture}
+% ---------------- input image split into 14x14 patches
+\fill[cIn!30] (0,-1.5) rectangle (3,1.5);
+\draw[black!35, line width=0.2pt, step=0.2142857] (0,-1.5) grid (3,1.5);
+\fill[cConv!60] (0,1.5) rectangle ++(0.2142857,-0.2142857);
+\draw[black!60] (0,-1.5) rectangle (3,1.5);
+\node[lbl, above=2pt] at (1.5,1.5) {Input};
+\node[dim, below=3pt] at (1.5,-1.5) {$224{\times}224{\times}3$\\$14{\times}14=196$ patches of $16{\times}16$};
+
+% ---------------- token sequence
+\def\tw{0.55}\def\th{0.26}
+\foreach \i/\c/\t in {0/cbPurple/{[CLS]}, 1/cConv/{}, 2/cConv/{}, 3/cConv/{}, 4/cConv/{}} {
+  \filldraw[draw=\c!80!black, fill=\c!35, line width=0.35pt] (4.4,{1.1-\i*0.34}) rectangle ++(\tw,-\th);
+}
+\node[font=\scriptsize] at ({4.4+\tw/2},{1.1-5*0.34-0.08}) {$\vdots$};
+\filldraw[draw=cConv!80!black, fill=cConv!35, line width=0.35pt] (4.4,{1.1-6*0.34-0.05}) rectangle ++(\tw,-\th);
+\node[dim, anchor=west] at ({4.45+\tw},{1.1-\th/2}) {[CLS]};
+\node[dim, anchor=west] at ({4.45+\tw},{1.1-0.34-\th/2}) {patch 1};
+\node[dim, anchor=west] at ({4.45+\tw},{1.1-6*0.34-0.05-\th/2}) {patch 196};
+\coordinate (tok-w) at (4.4,0); \coordinate (tok-e) at ({4.4+\tw},0);
+\node[dim, below=3pt] at ({4.4+\tw/2},-1.5) {$197{\times}384$\\+ position emb.};
+\draw[arr] (3.05,0) -- node[above, lbl, pos=0.42]{Linear\\patch emb.} (tok-w);
+
+% ---------------- Transformer encoder block (x12)
+\begin{scope}[node distance=3.2mm]
+  \node[op, fill=cConv!15] (n1) at (7.0,0) {LN};
+  \node[op, fill=cConv!15, right=of n1] (msa) {Multi-head\\self-attention\\(6 heads)};
+  \node[circle, draw=black!60, inner sep=0.5pt, font=\scriptsize, right=of msa] (p1) {$+$};
+  \node[op, fill=cConv!15, right=of p1] (n2) {LN};
+  \node[op, fill=cConv!15, right=of n2] (mlp) {MLP\\$384\to1536\to384$\\GELU};
+  \node[circle, draw=black!60, inner sep=0.5pt, font=\scriptsize, right=of mlp] (p2) {$+$};
+  \draw[arr] (n1) -- (msa); \draw[arr] (msa) -- (p1); \draw[arr] (p1) -- (n2); \draw[arr] (n2) -- (mlp); \draw[arr] (mlp) -- (p2);
+  \coordinate (in0) at ($(n1.west)+(-0.3,0)$);
+  \draw[arr] (in0) -- (n1);
+  \draw[arr] (in0) -- ++(0,0.95) coordinate (q1) -- (q1 -| p1) -- (p1.north);
+  \coordinate (mid) at ($(p1.east)!0.5!(n2.west)$);
+  \draw[arr] (mid) -- ++(0,0.95) coordinate (q2) -- (q2 -| p2) -- (p2.north);
+  \node[draw=black!55, rounded corners=3pt, fit=(n1)(msa)(mlp)(p2)(q1)(in0), inner sep=5pt] (enc) {};
+  \node[lbl, anchor=south east, font=\scriptsize\bfseries] at (enc.north east) {Transformer block $\times12$};
+\end{scope}
+\draw[arr] (tok-e) -- (enc.west |- tok-e);
+
+% ---------------- head on the [CLS] token
+\vect{fc}{16.35}{0.55}{cHead}
+\draw[arr] (enc.east |- 0,0) -- node[above, lbl]{LN,\\take [CLS]} (fc-w);
+\draw[arr] (fc-e) -- ++(0.45,0) node[right, lbl]{8 probs.};
+\node[dim, below=3pt] at (fc-b) {Linear\\$384\to8$};
+
+% ---------------- equations and Grad-CAM note
+\node[lbl, anchor=north west, align=left] at ($(msa.west |- enc.south)+(0,-0.1)$) {$\mathrm{Attn}(Q,K,V)=\mathrm{softmax}\big(QK^{\top}/\sqrt{d_h}\big)V$, \ $d_h=64$:\\every patch attends to every other patch from block 1 (global receptive field)};
+\node[lbl, text=cCam, anchor=north west, align=left] (camtxt) at ($(msa.west |- enc.south)+(0,-0.85)$) {Grad-CAM layer: the 196 patch tokens entering block 12 (after LN),\\reshaped to a $14{\times}14$ map};
+\draw[draw=cCam, dashed, line width=0.8pt, -{Stealth[length=1.6mm]}] (camtxt.west) -| (n1.south);
+
+\node[lbl, black!60, anchor=west] at (0,-2.95) {21.7M parameters; initialised from ImageNet-21k (fine-tuned on ImageNet-1k), new 8-class head; all weights fine-tuned.};
+\end{tikzpicture}
+\end{document}
