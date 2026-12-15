@@ -91,3 +91,13 @@ def test_train_end_to_end(fer_csvs, tmp_path):
     from fer.results import load_runs
     df = load_runs(tmp_path / "runs")
     assert set(df.split) == {"val", "test"} and (df.model == "vgg_cnn").all()
+
+
+def test_model_key_separates_the_scratch_control():
+    """A pretrained architecture trained from random weights gets its own configuration name."""
+    from fer.results import model_key
+
+    assert model_key({"model": "resnet18", "config": {"pretrained": True}}) == "resnet18"
+    assert model_key({"model": "resnet18", "config": {"pretrained": False}}) == "resnet18_scratch"
+    assert model_key({"model": "vgg_cnn", "config": {"pretrained": False}}) == "vgg_cnn"  # always from scratch
+    assert model_key({"model": "clip_linear"}) == "clip_linear"  # CLIP runs have no such flag

@@ -118,7 +118,7 @@ def run_rq2(model: str, extra: list[str], dry_run: bool) -> None:
                               f"out_dir={out / 'final'}", "tag=null", "keep_checkpoint=false"], dry_run)
 
 
-def assemble(target: Path, main_runs: Path, fair_dir: Path) -> None:
+def assemble(target: Path, main_runs: Path, fair_dir: Path, extra_dirs: list[Path] = ()) -> None:
     """Symlink the runs the paper uses into one directory for scripts/analyze.py: every
     fair-protocol run, plus main-grid runs of models the fair protocol did not train (CLIP)."""
     finals = sorted((fair_dir / "final").glob("*/metrics.json"))
@@ -134,6 +134,16 @@ def assemble(target: Path, main_runs: Path, fair_dir: Path) -> None:
     for run in runs:
         (target / run.name).symlink_to(run.resolve(), target_is_directory=True)
     print(f"{target}: {len(runs)} runs; trained models from the fair protocol: {sorted(fair_models)}")
+    # Extra fair-protocol directories (the ResNet-18 scratch control): link each run under the
+    # name of its configuration, e.g. resnet18_scratch_frac1_seed0, so it never shadows a main run.
+    from fer.results import model_key
+    for extra in extra_dirs:
+        extra_runs = sorted(p.parent for p in (extra / "final").glob("*/metrics.json"))
+        for run in extra_runs:
+            meta = json.loads((run / "meta.json").read_text())
+            name = model_key(meta) + run.name[len(meta["model"]):]
+            (target / name).symlink_to(run.resolve(), target_is_directory=True)
+        print(f"{target}: + {len(extra_runs)} runs from {extra}")
     missing = [m for m in MODELS if m not in fair_models]
     if missing:
         print(f"  WARNING: no fair-protocol runs yet for {missing}: they are left out of the analysis")
@@ -152,10 +162,12 @@ def main() -> None:
     parser.add_argument("--assemble", type=Path, default=None, metavar="DIR", help="build the paper's run directory and exit")
     parser.add_argument("--main-runs", type=Path, default=Path("runs"))
     parser.add_argument("--fair-dir", type=Path, default=Path("runs_fair"))
+    parser.add_argument("--extra-fair-dirs", type=Path, nargs="*", default=[],
+                        help="more fair-protocol directories for --assemble, e.g. runs_fair_scratch")
     args = parser.parse_args()
 
     if args.assemble:
-        assemble(args.assemble, args.main_runs, args.fair_dir)
+        assemble(args.assemble, args.main_runs, args.fair_dir, args.extra_fair_dirs)
         return
     # Full-data runs first: if the session runs out of time, RQ1 is complete and only RQ2 is cut.
     for model in args.models:

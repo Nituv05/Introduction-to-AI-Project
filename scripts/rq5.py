@@ -4,7 +4,7 @@ Three parts, all with the trained checkpoints (no training):
 
   speed       time face detection + preprocessing + one forward pass per model
               (seed 0) on this machine's CPU and, if present, Apple MPS / CUDA
-  robustness  FERPlus test images under webcam-like conditions
+  robustness  FERPlus test images under image perturbations
               (fer.robustness.CONDITIONS) for every full-data checkpoint
   tables      turn the CSVs from both into LaTeX tables and a figure
 
@@ -41,15 +41,15 @@ from fer.evaluate import predict_images  # noqa: E402
 from fer.metrics import confusion_matrix, summarize  # noqa: E402
 from fer.models.factory import load_checkpoint  # noqa: E402
 
-TRAINED = ["vgg_cnn", "resnet18", "convnext_tiny", "vit_small"]
+TRAINED = ["vgg_cnn", "resnet18_scratch", "resnet18", "convnext_tiny", "vit_small"]
 
 
 DATASET_NAMES = {"ffer": "synthetic faces (FFER)", "webcam": "our webcam set"}
 
 
-def checkpoints(runs: Path, seeds=(0, 1, 2)) -> list[tuple[str, int, Path]]:
+def checkpoints(runs: Path, seeds=(0, 1, 2), models=None) -> list[tuple[str, int, Path]]:
     out = []
-    for m in TRAINED:
+    for m in models or TRAINED:
         for s in seeds:
             ckpt = runs / f"{m}_frac1_seed{s}" / "best.pt"
             if ckpt.exists():
@@ -156,7 +156,7 @@ def robustness(args) -> None:
     device = pick_device(args.device)
     conditions = {c: R.apply(c, images) for c in R.CONDITIONS}
     rows, cms = [], []
-    for m, s, ckpt in checkpoints(args.runs):
+    for m, s, ckpt in checkpoints(args.runs, models=args.models):
         model, spec, _ = load_checkpoint(ckpt, device)
         model.eval()
         for c, imgs in conditions.items():
@@ -169,7 +169,12 @@ def robustness(args) -> None:
             print(f"{m:14s} seed{s} {c:13s} acc={met['accuracy']:.4f} f1={met['macro_f1']:.4f}")
     out = args.out / "rq5"
     out.mkdir(parents=True, exist_ok=True)
-    pd.DataFrame(rows).to_csv(out / "robustness.csv", index=False)
+    df = pd.DataFrame(rows)
+    if args.models and (out / "robustness.csv").exists():
+        # Only some models were evaluated: keep the stored rows of the others.
+        old = pd.read_csv(out / "robustness.csv")
+        df = pd.concat([old[~old.model.isin(args.models)], df], ignore_index=True)
+    df.to_csv(out / "robustness.csv", index=False)
     # A few examples of each condition (on a mean face, not on any one person) for the slides.
     mean_face = Image.fromarray(np.mean([np.asarray(i, float) for i in images], 0).astype(np.uint8))
     strip = np.hstack([np.asarray(R.apply(c, [mean_face])[0]) for c in R.CONDITIONS])
@@ -181,7 +186,7 @@ def robustness(args) -> None:
 # ---------------------------------------------------------------- tables and figure
 
 NAMES = {"clean": "Clean", "dark": "Dim light", "bright": "Over-exposed", "low_contrast": "Low contrast",
-         "blur": "Blur", "noise": "Sensor noise", "low_res": "Far away (16 px)", "tilt": "Head tilt 25°",
+         "blur": "Blur", "noise": "Gaussian noise", "low_res": "Low resolution (16 px)", "tilt": "Head tilt 25°",
          "cover_eyes": "Eyes covered", "cover_mouth": "Mouth covered"}
 
 
@@ -204,7 +209,7 @@ def tables(args) -> None:
                 f"{cell[m, c].acc * 100:.1f}" if c == "clean" else f"{cell[m, c].acc * 100:.1f} ({cell[m, c].drop * 100:+.1f})"
                 for c in conds]
         A.write_latex(table, tex / "rq5_robustness.tex",
-                      "Test accuracy (\\%) under simulated webcam conditions, mean of three seeds; "
+                      "Test accuracy (\\%) under image perturbations, mean of three seeds; "
                       "in brackets the change from clean images.", "tab:rq5robust")
 
         # Recall of the emotions whose cues Grad-CAM located (RQ4) when that region is covered.
@@ -225,8 +230,8 @@ def tables(args) -> None:
         y = np.arange(len(others))
         for k, m in enumerate(models):
             vals = [cell[m, c].drop * 100 for c in others]
-            ax.scatter(vals, y + (k - (len(models) - 1) / 2) * 0.16, color=A.COLORS[m], marker=A.MARKERS[m],
-                       s=22, label=A.LABELS[m], zorder=3)
+            ax.scatter(vals, y + (k - (len(models) - 1) / 2) * 0.14, edgecolors=A.COLORS[m], marker=A.MARKERS[m],
+                       facecolors="white" if m in A.SCRATCH_CONTROL else A.COLORS[m], s=22, label=A.LABELS[m], zorder=3)
         ax.axvline(0, color=A.AXIS, lw=1)
         ax.set_yticks(y, [NAMES[c] for c in others])
         ax.invert_yaxis()
@@ -297,6 +302,8 @@ def main() -> None:
     parser.add_argument("--out", default="results", type=Path)
     parser.add_argument("--tex", default="report/tables", type=Path)
     parser.add_argument("--device", default=None)
+    parser.add_argument("--models", nargs="+", default=None, choices=TRAINED,
+                        help="robustness: evaluate only these models and keep the other rows of robustness.csv")
     parser.add_argument("--warmup", type=int, default=20)
     parser.add_argument("--repeats", type=int, default=100)
     parser.add_argument("--fer2013-csv", default="data/fer2013.csv")

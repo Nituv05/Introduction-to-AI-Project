@@ -21,6 +21,15 @@ from fer import CLASSES
 from fer.metrics import summarize
 
 
+def model_key(meta: dict) -> str:
+    """Name of the configuration a run belongs to: the model name, plus ``_scratch`` for a
+    pretrained architecture trained from random weights (the same-architecture control)."""
+    name = meta["model"]
+    if name != "vgg_cnn" and meta.get("config", {}).get("pretrained") is False:
+        return f"{name}_scratch"
+    return name
+
+
 def write_run(out_dir: str | Path, meta: dict, predictions: dict[str, tuple[np.ndarray, np.ndarray, np.ndarray]]) -> dict:
     """Save predictions per split and their metrics; returns the metrics dict."""
     out_dir = Path(out_dir)
@@ -49,7 +58,7 @@ def load_runs(runs_dir: str | Path) -> pd.DataFrame:
             rows.append({
                 "run": run_dir.name,
                 "run_dir": str(run_dir),
-                "model": meta["model"],
+                "model": model_key(meta),
                 "fraction": float(meta["train_fraction"]),
                 "seed": int(meta["seed"]),
                 "n_params": meta.get("n_params"),
@@ -68,7 +77,7 @@ def load_external(runs_dir: str | Path) -> pd.DataFrame:
         m = json.loads(path.read_text())
         rows.append({
             "run": path.parent.name,
-            "model": meta["model"],
+            "model": model_key(meta),
             "fraction": float(meta["train_fraction"]),
             "seed": int(meta["seed"]),
             "dataset": path.stem.removeprefix("external_"),

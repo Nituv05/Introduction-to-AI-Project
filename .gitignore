@@ -14,9 +14,12 @@ webcam_set/
 # Training outputs: checkpoints are large; keep only small CSV/figures in results/
 runs/
 runs_fair/
+runs_fair_scratch/
+runs_fair_long/
 runs_paper/
 logs/
 runs_fair.zip
+runs_extra.zip
 checkpoints/
 *.pt
 *.pth

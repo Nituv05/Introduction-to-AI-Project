@@ -35,15 +35,25 @@ from fer.metrics import (  # noqa: E402
     accuracy_by_agreement, confusion_matrix, confusion_similarity, human_confusion,
     mcnemar, paired_bootstrap, row_normalize,
 )
-from fer.results import load_external, load_predictions, load_runs  # noqa: E402
+from fer.results import load_external, load_predictions, load_runs, model_key  # noqa: E402
 
 # Fixed model order and colours (validated categorical palette; colour follows the model, never its rank).
-MODELS = ["vgg_cnn", "resnet18", "convnext_tiny", "vit_small", "clip_linear", "clip_zeroshot"]
-LABELS = {"vgg_cnn": "CNN (scratch)", "resnet18": "ResNet-18", "convnext_tiny": "ConvNeXt-T",
-          "vit_small": "ViT-S/16", "clip_linear": "CLIP probe", "clip_zeroshot": "CLIP zero-shot"}
-COLORS = {"vgg_cnn": "#257de0", "resnet18": "#f47230", "convnext_tiny": "#00b894",
+MODELS = ["vgg_cnn", "resnet18_scratch", "resnet18", "convnext_tiny", "vit_small", "clip_linear", "clip_zeroshot"]
+LABELS = {"vgg_cnn": "CNN (scratch)", "resnet18_scratch": "ResNet-18 (scratch)", "resnet18": "ResNet-18",
+          "convnext_tiny": "ConvNeXt-T", "vit_small": "ViT-S/16", "clip_linear": "CLIP probe", "clip_zeroshot": "CLIP zero-shot"}
+# The scratch control shares ResNet-18's colour and marker (same architecture), drawn dashed and hollow.
+COLORS = {"vgg_cnn": "#257de0", "resnet18_scratch": "#f47230", "resnet18": "#f47230", "convnext_tiny": "#00b894",
           "vit_small": "#f2a600", "clip_linear": "#ee7fac", "clip_zeroshot": "#008a17"}
-MARKERS = {"vgg_cnn": "o", "resnet18": "s", "convnext_tiny": "D", "vit_small": "^", "clip_linear": "v", "clip_zeroshot": "x"}
+MARKERS = {"vgg_cnn": "o", "resnet18_scratch": "s", "resnet18": "s", "convnext_tiny": "D", "vit_small": "^",
+           "clip_linear": "v", "clip_zeroshot": "x"}
+SCRATCH_CONTROL = {"resnet18_scratch"}
+
+
+def line_style(m: str) -> dict:
+    """Matplotlib line/marker keywords for model m (dashed and hollow for the scratch control)."""
+    if m in SCRATCH_CONTROL:
+        return {"linestyle": "--", "markerfacecolor": "white"}
+    return {}
 SEQ_CMAP = matplotlib.colors.LinearSegmentedColormap.from_list(
     "blue_seq", ["#ffffff", "#cce3fd", "#84b9f3", "#338ced", "#1b64be", "#0e3d7e"])
 INK, INK_2, GRID, AXIS = "#0b0b0b", "#5c5c5c", "#e7e7e7", "#c2c2c2"
@@ -90,17 +100,19 @@ def write_latex(df: pd.DataFrame, path: Path, caption: str, label: str) -> None:
 
 # ---------------------------------------------------------------- learning-rate sweep
 
-def lr_sweep(fair_dir: Path, out: Path, tex: Path) -> None:
+def lr_sweep(fair_dirs: list[Path], out: Path, tex: Path) -> None:
     """Validation accuracy of every learning rate in the fair protocol's sweep (seed 0)."""
-    files = sorted(fair_dir.glob("selected_*.json"))
+    files = [f for d in fair_dirs for f in sorted(d.glob("selected_*.json"))]
     if not files:
-        print(f"LR sweep: no {fair_dir}/selected_*.json, skipped")
+        print(f"LR sweep: no selected_*.json in {fair_dirs}, skipped")
         return
     rows = []
     for f in files:
         sel = json.loads(f.read_text())
+        sweep_meta = sorted((f.parent / "sweep").glob(f"{sel['model']}_frac1_seed0_lr*/meta.json"))
+        key = model_key(json.loads(sweep_meta[0].read_text())) if sweep_meta else sel["model"]
         for lr, acc in sel["sweep_val_accuracy"].items():
-            rows.append({"model": sel["model"], "lr": float(lr), "val_accuracy": acc, "selected": float(lr) == sel["lr"]})
+            rows.append({"model": key, "lr": float(lr), "val_accuracy": acc, "selected": float(lr) == sel["lr"]})
     df = pd.DataFrame(rows)
     df.to_csv(out / "tables" / "lr_sweep.csv", index=False)
     lrs = sorted(df.lr.unique())
@@ -227,7 +239,7 @@ def rq2(runs: pd.DataFrame, out: Path, tex: Path) -> None:
         c = curves[curves.model == m].sort_values("fraction")
         x, y, s = c.fraction.values * 100, c["mean"].values * 100, c["std"].fillna(0).values * 100
         ax.fill_between(x, y - s, y + s, color=COLORS[m], alpha=0.15, linewidth=0)
-        ax.plot(x, y, color=COLORS[m], marker=MARKERS[m], markersize=5, label=LABELS[m])
+        ax.plot(x, y, color=COLORS[m], marker=MARKERS[m], markersize=5, label=LABELS[m], **line_style(m))
     zs = test[test.model == "clip_zeroshot"]
     if not zs.empty:
         ax.axhline(zs.accuracy.mean() * 100, color=COLORS["clip_zeroshot"], linestyle="--", linewidth=1.2,
@@ -246,6 +258,77 @@ def rq2(runs: pd.DataFrame, out: Path, tex: Path) -> None:
     wide.columns = [f"{c * 100:g}\\%" for c in wide.columns]
     wide.insert(0, "Model", [LABELS[m] for m in wide.index])
     write_latex(wide.fillna("--"), tex / "rq2.tex", "Test accuracy (\\%) vs. fraction of FERPlus training data.", "tab:rq2")
+
+
+# ---------------------------------------------------------------- same-architecture control
+
+def pretraining(runs: pd.DataFrame, out: Path, tex: Path) -> None:
+    """ResNet-18 from ImageNet weights vs. from random weights, paired by seed (same label subset)."""
+    test = runs[(runs.split == "test") & runs.model.isin(["resnet18", "resnet18_scratch"])]
+    if test.model.nunique() < 2:
+        print("pretraining: no ResNet-18 scratch runs, skipped")
+        return
+    rows = []
+    for (frac, seed), g in test.groupby(["fraction", "seed"]):
+        if g.model.nunique() < 2:
+            continue
+        pre, scr = (g[g.model == m].iloc[0] for m in ("resnet18", "resnet18_scratch"))
+        a, b = load_predictions(pre.run_dir), load_predictions(scr.run_dir)
+        assert np.array_equal(a["positions"], b["positions"]), "runs must share the same test set"
+        y = a["labels"]
+        rows.append({"fraction": frac, "seed": seed, "acc_pretrained": pre.accuracy, "acc_scratch": scr.accuracy,
+                     "f1_pretrained": pre.macro_f1, "f1_scratch": scr.macro_f1, "gain": pre.accuracy - scr.accuracy,
+                     "f1_gain": pre.macro_f1 - scr.macro_f1,
+                     "mcnemar_p": mcnemar(y, a["probs"].argmax(1), b["probs"].argmax(1))["p_value"]})
+    df = pd.DataFrame(rows)
+    df.to_csv(out / "tables" / "pretraining_effect.csv", index=False)
+    g = df.groupby("fraction")
+    table = pd.DataFrame({
+        "Labels": [f"{f * 100:g}\\%" for f in g.groups],
+        "ImageNet init.": [pm(x.acc_pretrained.mean(), x.acc_pretrained.std()) for _, x in g],
+        "Random init.": [pm(x.acc_scratch.mean(), x.acc_scratch.std()) for _, x in g],
+        "Gain (pp)": [f"{x.gain.mean() * 100:+.1f} [{x.gain.min() * 100:+.1f}, {x.gain.max() * 100:+.1f}]" for _, x in g],
+        "Macro-F1 gain (pp)": [f"{x.f1_gain.mean() * 100:+.1f}" for _, x in g],
+        "Sig.\\ pairs": [f"{int((x.mcnemar_p < 0.05).sum())}/{len(x)}" for _, x in g],
+    })
+    write_latex(table, tex / "pretraining.tex",
+                "Same-architecture control: ResNet-18 at 128\\,px from ImageNet weights vs.\\ from random weights, "
+                "same protocol, test accuracy (\\%, mean $\\pm$ std over three seeds). Gain: mean [min, max] over the "
+                "three seed pairs, each pair trained on the same label subset; Sig.\\ pairs: McNemar $p<0.05$.",
+                "tab:pretrain")
+
+
+def budget(long_dir: Path, fair_dir: Path, scratch_dir: Path, out: Path, tex: Path) -> None:
+    """Seed 0 with the standard budget vs. twice the budget without early stopping (runs_fair_long/)."""
+    if not long_dir.exists():
+        print(f"budget: no {long_dir}, skipped")
+        return
+    rows = []
+    for frac in ("1", "0.01"):
+        for init, std_dir in (("ImageNet", fair_dir), ("Random", scratch_dir)):
+            tag = "pretrained" if init == "ImageNet" else "scratch"
+            std_m = std_dir / "final" / f"resnet18_frac{frac}_seed0" / "metrics.json"
+            long_m = long_dir / f"resnet18_frac{frac}_seed0_{tag}" / "metrics.json"
+            if not (std_m.exists() and long_m.exists()):
+                continue
+            a, b = (json.loads(m.read_text())["test"] for m in (std_m, long_m))
+            rows.append({"fraction": float(frac), "init": init, "acc_standard": a["accuracy"], "acc_double": b["accuracy"]})
+    if not rows:
+        print("budget: no matching runs, skipped")
+        return
+    df = pd.DataFrame(rows)
+    df.to_csv(out / "tables" / "budget.csv", index=False)
+    table = pd.DataFrame({
+        "Labels": [f"{f * 100:g}\\%" for f in df.fraction],
+        "Initialisation": df.init.tolist(),
+        "Standard budget": [f"{v * 100:.1f}" for v in df.acc_standard],
+        "Twice the budget": [f"{v * 100:.1f}" for v in df.acc_double],
+        "Change": [f"{(b - a) * 100:+.1f}" for a, b in zip(df.acc_standard, df.acc_double)],
+    })
+    write_latex(table, tex / "budget.tex",
+                "ResNet-18, seed 0: test accuracy (\\%) with the standard budget (30 epochs or 1{,}500 updates, early "
+                "stopping) and with twice the budget (60 epochs or 3{,}000 updates, no early stopping); both select the "
+                "epoch with the best validation accuracy.", "tab:budget")
 
 
 # ---------------------------------------------------------------- RQ3
@@ -338,7 +421,7 @@ def rq3(runs: pd.DataFrame, data, out: Path, tex: Path) -> None:
     for m in ordered(agree.model):
         a = agree[agree.model == m]
         centers = (a.agreement_low + a.agreement_high) / 2 * 100
-        ax.plot(centers, a.accuracy * 100, color=COLORS[m], marker=MARKERS[m], markersize=5, label=LABELS[m])
+        ax.plot(centers, a.accuracy * 100, color=COLORS[m], marker=MARKERS[m], markersize=5, label=LABELS[m], **line_style(m))
     ax.set_xlabel("Annotator agreement on the label (%)")
     ax.set_ylabel("Test accuracy (%)")
     ax.legend(frameon=False)
@@ -451,6 +534,8 @@ def main() -> None:
     parser.add_argument("--ferplus-csv", default="data/fer2013new.csv")
     parser.add_argument("--cache", default="data/ferplus_majority.npz")
     parser.add_argument("--fair-dir", default="runs_fair", type=Path, help="for the learning-rate sweep table")
+    parser.add_argument("--scratch-dir", default="runs_fair_scratch", type=Path, help="ResNet-18 scratch control (fair protocol)")
+    parser.add_argument("--long-dir", default="runs_fair_long", type=Path, help="twice-the-budget check")
     parser.add_argument("--pilot-runs", default="runs", type=Path, help="pilot grid, for the recipe-sensitivity table")
     args = parser.parse_args()
     (args.out / "tables").mkdir(parents=True, exist_ok=True)
@@ -465,12 +550,14 @@ def main() -> None:
     data = None
     if Path(args.cache).exists() or Path(args.fer2013_csv).exists():
         data = load_ferplus(args.fer2013_csv, args.ferplus_csv, "majority", args.cache)
-    lr_sweep(args.fair_dir, args.out, args.tex)
+    lr_sweep([d for d in (args.fair_dir, args.scratch_dir) if d.exists()], args.out, args.tex)
     if not runs.empty:
         if args.pilot_runs.resolve() != args.runs.resolve():
             recipe_sensitivity(args.pilot_runs, runs, args.out, args.tex)
         rq1(runs, args.out, args.tex)
         rq2(runs, args.out, args.tex)
+        pretraining(runs, args.out, args.tex)
+        budget(args.long_dir, args.fair_dir, args.scratch_dir, args.out, args.tex)
         rq3(runs, data, args.out, args.tex)
     rq4(args.rq4_dir, args.out, args.tex)
     rq5(args.runs, args.out, args.tex, runs)
