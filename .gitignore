@@ -67,3 +67,6 @@ results/demo/
 report/figures/*.aux
 report/figures/*.log
 results/figures/faces_*
+
+# Local tool settings
+.claude/settings.local.json

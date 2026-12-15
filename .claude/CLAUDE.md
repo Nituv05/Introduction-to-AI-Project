@@ -1,6 +1,6 @@
-# CLAUDE.md
+# Project notes
 
-Context for Claude Code (and for teammates) working in this repository.
+Context for anyone working in this repository.
 
 ## Project
 
@@ -182,7 +182,7 @@ Learning rates and their caveats:
 - The Overleaf export and the demo page contain faces. Keep them private.
 - **Commits:**
   - Short imperative summaries, for example "Add the ResNet-18 scratch control to the analysis".
-  - No `Co-Authored-By: Claude` or any other AI attribution.
+  - No tool or co-author trailers in commit messages.
   - Commit or push only when asked.
 - **Slides style:**
   - Concise.
