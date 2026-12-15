@@ -9,6 +9,18 @@ features, training from scratch and full fine-tuning.
 - **Report:** [`report/Group8_report.pdf`](report/Group8_report.pdf) (source `report/main.tex`)
 - **Slides:** [`slides/Group8_slide.pdf`](slides/Group8_slide.pdf) (source `slides/main.tex`)
 
+## Team
+
+Group 8, IT3160E Introduction to Artificial Intelligence, semester 2026.1.
+Instructor: Dr. Đàm Quang Tuấn.
+
+| Member | Student ID | Contribution |
+|---|---|---|
+| Vũ Thường Tín (lead) | 20230091 | Coordination, system and demo, analysis pipeline, perturbation and second-dataset experiments |
+| Đoàn Phương Khang | 20235510 | Shared-protocol training, including the same-architecture control and the budget check; report and slides |
+| Lê Xuân Nhật Khôi | 202416711 | Pilot training on Kaggle, CLIP baselines, learning-approach, label-fraction and Grad-CAM analyses |
+| Bùi Nguyên Vũ | 202416768 | Pilot training on Kaggle, aggregation and statistical analysis of the error, perturbation and second-dataset results |
+
 ## Main results
 
 FERPlus test accuracy (%), mean of three seeds unless noted.
