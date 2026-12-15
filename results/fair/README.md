@@ -1,4 +1,4 @@
-# FERPlus · Kết quả huấn luyện trên H100
+# FERPlus · Kết quả huấn luyện theo quy trình chung
 
 Bốn mô hình dùng [cùng quy trình huấn luyện](../../configs/fair/base.yaml) trên 25.060 ảnh train, 3.199 ảnh validation và 3.153 ảnh test. Với mỗi mô hình, nhóm chọn learning rate theo accuracy trên tập validation ở seed 0, rồi chạy thêm seed 1 và 2. Bảng dưới ghi trung bình ± độ lệch chuẩn của ba seed trên tập test, tính theo %.
 

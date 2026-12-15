@@ -6,7 +6,7 @@ Context for Claude Code (and for teammates) working in this repository.
 
 - **Title:** Transfer Learning for Facial Expression Recognition
 - **Course:** Introduction to AI (IT3160E), HUST. Group 8, instructor Dr. Đàm Quang Tuấn. Deadline 2026-12-15.
-- **Team:** Vũ Thường Tín (lead), Đoàn Phương Khang (ran all GPU training on an H100), Lê Xuân Nhật Khôi, Bùi Nguyên Vũ.
+- **Team:** Vũ Thường Tín (lead), Đoàn Phương Khang (ran the shared-protocol GPU training), Lê Xuân Nhật Khôi, Bùi Nguyên Vũ.
 - **Task:** 8-class expression recognition on FER2013 faces with FERPlus majority labels (neutral, happiness, surprise, sadness, anger, disgust, fear, contempt).
 - **Language:** the team talks in Vietnamese; the report, slides and code are in English.
 
@@ -19,14 +19,14 @@ Two axes of comparison under one training protocol:
 1. **How much of the model is learned from the labels:** CLIP zero-shot → linear probe on frozen CLIP features → fine-tuning an ImageNet model → training from scratch. Repeated with 1, 5, 10, 25 and 100% of the training labels. The **same ResNet-18 from ImageNet and from random weights** isolates the effect of pretraining.
 2. **Architecture family:** ResNet-18, ConvNeXt-T, ViT-S/16, all fine-tuned. Used to test whether findings hold across families, **not** to rank them. These models also differ in size, input size and pretraining data, so they are compared as complete configurations.
 
-Hypotheses:
+The report and slides frame the work as four practical problems (they do not use H1–H4 labels; the labels below are shorthand for the team):
 
-- **H1, label budget:** pretraining helps most when labels are scarce.
-- **H2, label ambiguity:** model errors follow annotator disagreement.
-- **H3, facial evidence:** models use the face regions that FACS predicts, checked with Grad-CAM and occlusion.
-- **H4, beyond the benchmark:** FERPlus accuracy does not carry over to image perturbations or to the FFER dataset.
+- **H1, limited training data:** pretraining helps most when labels are scarce. This is the primary, controlled experiment.
+- **H2, ambiguous and imbalanced labels:** model errors are associated with annotator disagreement.
+- **H3, limited interpretability:** which face regions the models use, checked with Grad-CAM and occlusion.
+- **H4, changing image conditions:** FERPlus accuracy does not carry over to image perturbations or to the FFER dataset.
 
-The hypotheses were stated while analysing, so they organise the results rather than predict them. The one exception is the H1 criterion for the scratch control, which was fixed before running it: the gain at 1% must exceed the gain at 100%, on average and in each seed pair.
+H2–H4 are exploratory analyses. The one criterion fixed in advance is for the scratch control: the gain at 1% must exceed the gain at 100%, on average and in each seed pair.
 
 The **real-time webcam demo was dropped.** Nothing in the report or slides mentions webcam, real-time use or speed.
 
@@ -108,7 +108,7 @@ Git-ignored, local only:
   - `runs_paper/`: symlinks assembled for the paper.
 - `logs/` and `results/demo/`.
 
-The run directories come from Khang's H100 zips (`runs_fair.zip`, `runs_extra.zip`). Ask the lead for them; they are not on GitHub.
+The run directories come from Khang's zips (`runs_fair.zip`, `runs_extra.zip`). Ask the lead for them; they are not on GitHub.
 
 ## Setup and common commands
 
@@ -192,7 +192,7 @@ Learning rates and their caveats:
   - Title page lists one member per line as "Name -- MSSV".
 - **Keep the report and slides in sync:** when a number changes in one, change it in the other.
 - Wording of the claims:
-  - Say "supports H4" or "for the evaluated configurations".
+  - Say "is associated with", "for the evaluated configurations" or "under the evaluated recipe".
   - Avoid "proves".
   - Do not claim that FFER accuracy equals accuracy on new real faces.
   - Do not rank ConvNeXt-T against ViT-S/16.

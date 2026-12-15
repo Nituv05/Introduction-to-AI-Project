@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Extra runs for the transfer-learning study, on a CUDA machine (about 1 hour on an H100).
+# Extra runs for the transfer-learning study, on a CUDA machine (about 1 hour on a recent GPU).
 #
 #   bash scripts/run_extra_gpu.sh                          # run in the foreground
 #   nohup bash scripts/run_extra_gpu.sh > extra.out 2>&1 &  # or in the background; tail -f extra.out
