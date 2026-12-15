@@ -9,7 +9,8 @@
 \showPageNumber
 
 \usepackage{amsmath,amssymb,bm}
-\usepackage{fontspec}
+\usepackage{iftex}
+\ifPDFTeX\usepackage[T5]{fontenc}\else\usepackage{fontspec}\fi % Vietnamese names under any engine
 \usepackage{booktabs}
 \usepackage{adjustbox}
 \usepackage{tikz}

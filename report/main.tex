@@ -6,8 +6,15 @@
 \usepackage[a4paper,top=2.5cm,bottom=2.5cm,left=3cm,right=2.5cm]{geometry}
 \usepackage{amsmath,amssymb,bm}
 \usepackage{newpxmath}
-\usepackage{fontspec}
-\setmainfont{texgyrepagella}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
+% Palatino text with Vietnamese diacritics under any engine (XeLaTeX recommended; pdfLaTeX and LuaLaTeX also work).
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T5]{fontenc}
+  \usepackage{tgpagella}
+\else
+  \usepackage{fontspec}
+  \setmainfont{texgyrepagella}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
+\fi
 \usepackage{setspace}
 \setstretch{1.2}
 \usepackage{graphicx}
