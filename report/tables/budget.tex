@@ -1,0 +1,17 @@
+\begin{table}[t]
+\centering\small
+\caption{ResNet-18, seed 0: test accuracy (\%) with the standard budget (30 epochs or 1{,}500 updates, early stopping) and with twice the budget (60 epochs or 3{,}000 updates, no early stopping); both select the epoch with the best validation accuracy.}
+\label{tab:budget}
+\begin{adjustbox}{max width=\columnwidth}
+\begin{tabular}{lcccc}
+\toprule
+Labels & Initialisation & Standard budget & Twice the budget & Change \\
+\midrule
+100\% & ImageNet & 87.6 & 88.0 & +0.4 \\
+100\% & Random & 85.6 & 87.0 & +1.4 \\
+1\% & ImageNet & 61.5 & 63.8 & +2.3 \\
+1\% & Random & 52.1 & 53.6 & +1.4 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}

@@ -46,14 +46,14 @@
 
 % (c) scratch
 \begin{scope}[shift={(8.4,0)}]
-  \node[ttl] at (0,1.0) {(c) Train from scratch\\VGG-style CNN};
+  \node[ttl] at (0,1.0) {(c) Train from scratch\\VGG-style CNN, ResNet-18};
   \node[io] (xc) at (0,0) {face $x$};
-  \node[scratch] (gc) at (0,-1.15) {CNN backbone\\random init};
+  \node[scratch] (gc) at (0,-1.15) {backbone\\random init};
   \node[scratch] (wc) at (0,-2.35) {8-class head\\random init};
   \draw[arr] (xc) -- (gc); \draw[arr] (gc) -- (wc);
   \node[io] (oc) at (0,-3.3) {8 probs.};
   \draw[arr] (wc) -- (oc);
-  \node[io, text=black!65, anchor=north] at (0,-3.55) {learned from labels:\\all 4.7M weights};
+  \node[io, text=black!65, anchor=north] at (0,-3.55) {learned from labels:\\all 4.7 or 11.2M weights};
 \end{scope}
 
 % (d) fine-tuning

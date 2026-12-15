@@ -1,7 +1,7 @@
 % Hand-written (not generated): the models compared, shared by the report and the slides.
 \begin{table}[t]
 \centering\small
-\caption{The models we compare. Grad-CAM map: resolution of the layer used for the region analysis.}
+\caption{The models we compare. ResNet-18 (scratch) is the same network as ResNet-18 trained from random weights. Grad-CAM map: resolution of the layer used for the region analysis.}
 \label{tab:models}
 \begin{adjustbox}{max width=\linewidth}
 \begin{tabular}{@{}lllccc@{}}
@@ -9,6 +9,7 @@
 Model & Type & Initialisation & Input & Params & Grad-CAM map \\
 \midrule
 CNN & 4 VGG-style blocks & random & $48^2\times1$ & 4.7M & $12\times12$ \\
+ResNet-18 (scratch) & CNN, residual blocks & random & $128^2\times3$ & 11.2M & -- \\
 ResNet-18 & CNN, residual blocks & ImageNet-1k & $128^2\times3$ & 11.2M & $8\times8$ \\
 ConvNeXt-T & modernised CNN & ImageNet-1k & $128^2\times3$ & 27.8M & $8\times8$ \\
 ViT-S/16 & Transformer, 196 patches & ImageNet-21k $\to$ 1k & $224^2\times3$ & 21.7M & $14\times14$ \\
