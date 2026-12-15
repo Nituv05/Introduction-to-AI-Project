@@ -1,4 +1,5 @@
 % Build: cd slides && latexmk -xelatex main.tex   (figures come from ../results/figures, tables from ../report/tables)
+% scripts/export_overleaf.py copies this file and its inputs into a self-contained Overleaf folder.
 \documentclass[aspectratio=169,10pt]{beamer}
 \newcommand{\slideContentTopPadding}{0cm}
 \newcommand{\slideContentLeftMargin}{0.9cm}
@@ -20,20 +21,28 @@
 \definecolor{hustred}{HTML}{ce1628}
 \definecolor{ink}{HTML}{1a1a1a}
 \definecolor{mut}{HTML}{5c5c5c}
-\setbeamercolor{normal text}{fg=ink}
+\setbeamercolor{normal text}{fg=black}
 \setbeamercolor{structure}{fg=hustprimary}
 \setbeamerfont{frametitle}{size=\large,series=\bfseries}
-\setbeamertemplate{itemize items}{\color{hustred}\small$\blacktriangleright$}
+% Black dot markers throughout, independent of the theme.
+\setbeamercolor{itemize item}{fg=black}
+\setbeamercolor{itemize subitem}{fg=black}
+\setbeamercolor{itemize subsubitem}{fg=black}
+\setbeamercolor{enumerate item}{fg=black}
+\setbeamercolor{enumerate subitem}{fg=black}
+\setbeamertemplate{itemize item}{\color{black}\small$\bullet$}
+\setbeamertemplate{itemize subitem}{\color{black}\small$\bullet$}
+\setbeamertemplate{itemize subsubitem}{\color{black}\small$\bullet$}
 \setbeamertemplate{caption}{\insertcaption}
 
-\newcommand{\take}[1]{\par\vspace{4pt}{\color{hustred}\bfseries Takeaway:}~#1}
+\newcommand{\take}[1]{\par\vspace{4pt}{\color{black}\bfseries Takeaway:}~#1}
 \newcommand{\fig}[2]{\IfFileExists{../results/figures/#1.pdf}{\includegraphics[width=#2]{#1.pdf}}{\fbox{\parbox{#2}{\centering\color{hustred}[run scripts/analyze.py, slide\_figures.py or face\_figures.py: \detokenize{#1}]}}}}
 \newcommand{\tab}[1]{\IfFileExists{../report/tables/#1.tex}{{\renewenvironment{table}[1][]{}{}\renewcommand{\caption}[1]{}\renewcommand{\label}[1]{}\input{../report/tables/#1.tex}}}{{\color{hustred}[run scripts to create \detokenize{#1}]}}}
 \DeclareMathOperator*{\argmax}{arg\,max}
 \DeclareMathOperator{\softmax}{softmax}
 \newcommand{\arch}[2]{\IfFileExists{../report/figures/#1.pdf}{\includegraphics[width=#2]{../report/figures/#1.pdf}}{{\color{hustred}[compile report/figures/\detokenize{#1}.tex]}}}
 \newcommand{\img}[2]{\IfFileExists{../results/figures/#1.png}{\includegraphics[width=#2]{#1.png}}{\fbox{\parbox{#2}{\centering\color{hustred}[run scripts/face\_figures.py: \detokenize{#1}]}}}}
-\newcommand{\smallnote}[1]{{\scriptsize\color{mut}#1\par}}
+\newcommand{\smallnote}[1]{\par\vspace{2pt}{\scriptsize\color{mut}#1\par}}
 \newcommand{\pending}[1]{{\color{hustred}\bfseries [#1]}}
 
 \title{Transfer Learning for Facial Expression Recognition}
@@ -47,9 +56,9 @@
     \node[anchor=west, text width=0.6\paperwidth, align=left] at ([xshift=0.65cm, yshift=-0.25cm]current page.west) {%
       \hyphenpenalty=10000 {\color{hustprimary}\LARGE\bfseries Transfer Learning for Facial Expression Recognition\par}
       \vspace{12pt}
-      {\color{hustprimary}\small\bfseries Presented by\par}
+      {\color{hustprimary}\small\bfseries Presented by Group 8\par}
       \vspace{2pt}
-      {\small Group 8\par\vspace{1pt}Vũ Thường Tín -- 20230091\par Đoàn Phương Khang -- 20235510\par Lê Xuân Nhật Khôi -- 202416711\par Bùi Nguyên Vũ -- 202416768\par}
+      {\small Vũ Thường Tín -- 20230091\par Đoàn Phương Khang -- 20235510\par Lê Xuân Nhật Khôi -- 202416711\par Bùi Nguyên Vũ -- 202416768\par}
       \vspace{6pt}
       {\color{hustprimary}\footnotesize\bfseries IT3160E Introduction to Artificial Intelligence, Semester 2026.1\par Instructor: Dr.\ Đàm Quang Tuấn\par}
     };
@@ -60,78 +69,400 @@
 
 \mytitlepage
 
-% ================================================================== Introduction
-\begin{frame}{Motivation: which expression does each face show?}
+\begin{frame}{Presentation Outline}
+\large
+\begin{enumerate}
+  \setlength{\itemsep}{9pt}
+  \item Introduction and Problem
+  \item Methodology
+  \item Experimental Results
+  \item Robustness and Demonstration
+  \item Conclusion
+\end{enumerate}
+\end{frame}
+
+
+\hustsectionpage{Introduction and Problem}
+
+
+\begin{frame}{Facial Expression Recognition}
 \centering
 \fig{faces_classes}{0.97\textwidth}
-
-\vspace{10pt}
+\vspace{8pt}
 \begin{itemize}
-  \item FER = classify a face into 8 expressions. In practice the model is \textbf{transferred} from one pretrained on a large image collection.
-  \item The way of transferring is usually chosen by one number: benchmark accuracy.
+  \item Facial expression recognition (FER) assigns a facial image to one of eight expression categories in this project.
+  \item Transfer learning reuses visual representations learned on other data, rather than learning everything from the target images alone.
+  \item Benchmark accuracy alone cannot describe how a model behaves with fewer labels or different input conditions.
 \end{itemize}
-\vspace{4pt}
-\smallnote{We classify the expression a face displays, as labelled by people, not what the person feels (Barrett et al., 2019).}
+\smallnote{The task predicts annotated facial expressions, not internal emotional states (Barrett et al., 2019).}
 \end{frame}
 
-\begin{frame}{Goal: how to transfer, when it helps, and what accuracy hides}
-\begin{columns}[T]
-\column{0.5\textwidth}
-\textbf{What benchmark accuracy hides}
-\small
+\begin{frame}{Problem Statement}
+\textbf{Objective:} Compare training and transfer strategies for facial expression recognition.
+\vspace{9pt}
 \begin{itemize}
-  \item \textbf{Labels are expensive:} does transfer still work with a few hundred labels?
-  \item \textbf{Labels are ambiguous:} 10 annotators often disagree. Are the errors on those faces?
-  \item \textbf{What the model uses:} the face regions people use, or something else?
-  \item \textbf{Data change:} does the accuracy and the ranking hold on other faces?
+  \setlength{\itemsep}{8pt}
+  \item \textbf{Limited training data.} Evaluate how much pretraining helps when fewer labelled images are available.
+  \item \textbf{Ambiguous and imbalanced labels.} Analyse errors across expression classes and levels of annotator agreement.
+  \item \textbf{Limited interpretability.} Examine facial regions using Grad-CAM and occlusion.
+  \item \textbf{Changing image conditions.} Evaluate performance on degraded images and an external synthetic dataset.
 \end{itemize}
-\column{0.47\textwidth}
-\textbf{Two axes, one training protocol}
-\small
-\begin{itemize}
-  \item \textbf{How much is learned from the labels:} CLIP zero-shot $\to$ linear probe $\to$ fine-tuning $\to$ training from scratch, with 1--100\% of the labels. The same ResNet-18 from ImageNet and from random weights isolates pretraining.
-  \item \textbf{Architecture family:} classic CNN, modern CNN, Vision Transformer, all fine-tuned. Purpose: check that the findings do not depend on one architecture, not to rank them.
-\end{itemize}
-\end{columns}
+\vspace{5pt}
+\small The main experiment compares ResNet-18 with ImageNet weights and random weights; the remaining analyses examine model behaviour.
 \end{frame}
 
-% ================================================================== Problem and method
-\hustsectionpage{Problem and method}
 
-\begin{frame}{Data: FER2013 faces with FERPlus labels}
-\begin{columns}[T]
+\begin{frame}{Dataset and Label Preparation}
+\begin{columns}[c]
 \column{0.47\textwidth}
 \small
 \begin{itemize}
-  \item 35,887 \textbf{grayscale 48$\times$48} faces from the web.
-  \item FERPlus: \textbf{10 annotators} per image; 8 expressions plus \emph{unknown} and \emph{not a face}.
-  \item Majority rule (next slide) keeps 31,412 images: train 25,060, val 3,199, test 3,153.
-  \item Heavily \textbf{imbalanced}: neutral + happiness are 64\% of training; disgust and contempt have 119 training images each $\Rightarrow$ we also report \textbf{macro-F1}.
+  \item FER2013: 35,887 grayscale faces, $48\times48$ pixels. FERPlus provides ten annotations per image.
+  \item Remove single votes; retain a valid expression only if it receives more than half of the remaining votes.
+  \item Retained: \textbf{31,412} images (25,060 train, 3,199 validation, 3,153 test), using the official split.
+  \item Neutral and happiness account for 64\% of training; disgust and contempt have only 119 images each.
 \end{itemize}
-\column{0.5\textwidth}
+\column{0.50\textwidth}
 \centering
 \fig{slides_class_counts}{\linewidth}
 \end{columns}
+\smallnote{The same filtering rule applies to all splits. Results describe the retained subset. Source: Goodfellow et al. (2013); Barsoum et al. (2016).}
 \end{frame}
 
-\begin{frame}{How one label is made from 10 votes (FERPlus majority rule)}
+\begin{frame}{Label Aggregation}
 \centering
-\fig{faces_majority}{0.7\textwidth}
-
-\vspace{2pt}
-\small
-\begin{columns}[T]
-\column{0.31\textwidth}
-\textbf{1.} Remove every category that got only \textbf{one} vote (gray bars).
-\column{0.33\textwidth}
-\textbf{2.} Take the category with the most remaining votes. Drop the image on a tie, or if it is \emph{unknown} / \emph{not a face}.
-\column{0.33\textwidth}
-\textbf{3.} Keep the image only if that category has \textbf{more than half} of the remaining votes: $\tilde v_{y} > \tfrac12 \sum_j \tilde v_j$.
-\end{columns}
-\smallnote{Three real FER2013 rows; the rule is \texttt{ferplus\_label} in our code. $\tilde v_j$: votes for category $j$ after step 1.}
+\fig{faces_majority}{0.75\textwidth}
+\vspace{4pt}
+\begin{itemize}
+  \setlength{\itemsep}{3pt}
+  \item Remove categories with only one vote.
+  \item Keep the winning expression if it receives more than half of the remaining votes.
+  \item Discard ties, invalid winning categories and images without a majority.
+\end{itemize}
+\smallnote{Three examples from FER2013. The original vote distributions are retained for the agreement analysis.}
 \end{frame}
 
-\begin{frame}{Labels are votes, and people often disagree}
+\hustsectionpage{Methodology}
+
+
+\begin{frame}{Learning and Transfer Strategies}
+\centering
+\arch{regimes}{0.96\textwidth}
+\vspace{3pt}
+\small Zero-shot updates no weights using FERPlus; the probe fits only a classifier. Scratch training and full fine-tuning both update the entire network but start from different weights.
+\end{frame}
+
+\begin{frame}{Model Architectures}
+\centering
+\small
+\renewcommand{\arraystretch}{1.18}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{@{}llllr@{}}
+\toprule
+Model & Architecture & Initialisation & Input & Trainable params \\
+\midrule
+CNN & VGG-style CNN & Random & $48^2\times1$ & 4.7M \\
+ResNet-18 (scratch) & Residual CNN & Random & $128^2\times3$ & 11.2M \\
+ResNet-18 & Residual CNN & ImageNet-1k & $128^2\times3$ & 11.2M \\
+ConvNeXt-T & Modern CNN & ImageNet-1k & $128^2\times3$ & 27.8M \\
+ViT-S/16 & Transformer & ImageNet-21k $\to$ 1k & $224^2\times3$ & 21.7M \\
+CLIP ViT-B/32 & Image and text & Image-text pairs & $224^2\times3$ & 0 or 4,104 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\vspace{7pt}
+\begin{itemize}
+  \item \textbf{Controlled comparison:} both ResNet-18 variants use the same architecture and input transformation.
+  \item \textbf{Other configurations:} compare conventional CNNs, modern CNNs, Transformers and frozen CLIP features. These comparisons do not isolate architecture alone.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{ResNet-18 Architecture}
+\centering
+\arch{arch_resnet}{0.6\textwidth}
+\vspace{4pt}
+\begin{itemize}
+  \item Residual blocks combine learned features with a skip connection.
+  \item \textbf{Controlled comparison:} both ResNet-18 variants use this architecture; only the backbone initialisation differs.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{System Pipeline}
+\centering
+\begin{tikzpicture}[
+  x=1cm,y=1cm,>=Stealth,
+  ferbox/.style={draw=black!45,rounded corners=2pt,fill=white,text width=2.23cm,minimum height=1.47cm,inner xsep=3pt,inner ysep=4pt,align=center,font=\small},
+  prep/.style={ferbox,fill=blue!6,draw=hustprimary!65},
+  flow/.style={->,line width=.65pt,draw=black!70},
+  transfer/.style={->,dashed,line width=.85pt,draw=hustprimary}
+]
+\node[anchor=west,font=\normalsize\bfseries,text=black] at (-1.21,1.02) {Training and evaluation};
+\node[ferbox] (data) at (0,0) {\textbf{FERPlus}\\25,060 faces\\(training)};
+\node[prep] (prep1) at (2.78,0) {\textbf{Augment}\\\textbf{and preprocess}\\Train only};
+\node[ferbox] (train) at (5.56,0) {\textbf{Train network}\\Update weights};
+\node[ferbox] (select) at (8.34,0) {\textbf{Select weights}\\3,199 faces\\(validation)};
+\node[ferbox] (test) at (11.12,0) {\textbf{Evaluate}\\3,153 faces\\(test)};
+\draw[flow] (data)--(prep1); \draw[flow] (prep1)--(train); \draw[flow] (train)--(select); \draw[flow] (select)--(test);
+\node[anchor=west,font=\normalsize\bfseries,text=black] at (-1.21,-1.75) {Inference on a new portrait};
+\node[ferbox] (portrait) at (0,-2.82) {\textbf{Input image}\\New portrait};
+\node[ferbox] (detect) at (2.78,-2.82) {\textbf{Detect and crop}\\Haar, grayscale\\$48\times48$};
+\node[prep] (prep2) at (5.56,-2.82) {\textbf{Preprocess}\\Resize, normalise};
+\node[ferbox] (model) at (8.34,-2.82) {\textbf{Trained model}\\Load weights};
+\node[ferbox] (pred) at (11.12,-2.82) {\textbf{Prediction}\\8 class scores\\Grad-CAM};
+\draw[flow] (portrait)--(detect); \draw[flow] (detect)--(prep2); \draw[flow] (prep2)--(model); \draw[flow] (model)--(pred);
+\draw[transfer] (select.south)--node[midway,right,font=\scriptsize,text=black]{Selected weights}(model.north);
+\end{tikzpicture}\par
+\vspace{6pt}
+\small The shaded steps share model-specific resizing and normalisation. Validation and test images are not augmented.
+\smallnote{Pipeline for the scratch and fine-tuned networks. CLIP follows the separate strategies described earlier.}
+\end{frame}
+
+\begin{frame}{Experimental Setup}
+\begin{itemize}
+  \setlength{\itemsep}{8pt}
+  \item \textbf{Training.} AdamW, cross-entropy with label smoothing, random crops, horizontal flips and rotations. CLIP uses fixed prompts or logistic regression on frozen features.
+  \item \textbf{Model selection.} Choose the learning rate and the best checkpoint using the validation set only.
+  \item \textbf{Data efficiency.} Use 1, 5, 10, 25 and 100\% of the training data; keep the 3,199 validation and 3,153 test images fixed.
+  \item \textbf{Evaluation.} Report accuracy and macro-F1, which gives every expression class equal weight.
+  \item \textbf{Reproducibility.} Report mean $\pm$ standard deviation over three seeds for the neural networks; full-data CLIP scores use one run.
+\end{itemize}
+\smallnote{PyTorch, timm and OpenCLIP; 70 GPU training runs. Detailed hyperparameters and metric definitions are in the appendix.}
+\end{frame}
+
+
+\hustsectionpage{Experimental Results}
+
+
+\begin{frame}{Overall Classification Performance}
+\centering
+\small
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}llrr@{}}
+\toprule
+Strategy & Model & Accuracy (\%) & Macro-F1 (\%) \\
+\midrule
+Zero-shot & CLIP & 43.0 & 33.8 \\
+Linear probe & CLIP & 84.0 & 62.1 \\
+Scratch & CNN & 86.2 $\pm$ 0.4 & 70.8 $\pm$ 1.3 \\
+Scratch & ResNet-18 & 85.7 $\pm$ 0.4 & 71.8 $\pm$ 0.4 \\
+Fine-tuning & ResNet-18 & 87.4 $\pm$ 0.3 & 74.6 $\pm$ 0.8 \\
+Fine-tuning & ConvNeXt-T & 87.9 $\pm$ 0.8 & 75.7 $\pm$ 0.9 \\
+Fine-tuning & ViT-S/16 & \textbf{88.8 $\pm$ 0.5} & \textbf{76.6 $\pm$ 0.6} \\
+\bottomrule
+\end{tabular}
+\smallnote{FERPlus test, full training data for supervised methods. Mean $\pm$ SD across 3 seeds; CLIP: one run each.}
+\vspace{4pt}
+\begin{itemize}
+  \item A classifier on frozen CLIP features raises accuracy from 43.0\% to 84.0\%.
+  \item Fine-tuned models lead at full data; ViT-S/16 has the highest mean scores and is selected for the demo.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Training Data Efficiency}
+\begin{columns}[c]
+\column{0.57\textwidth}
+\centering
+\fig{rq2_data_efficiency}{0.94\linewidth}
+\smallnote{Training data fraction on log scale; shading: $\pm1$ SD across three seeds.}
+\column{0.40\textwidth}
+\small
+\begin{itemize}
+  \item At 1\% (255 training images), CLIP probe achieves \textbf{76.1\%}, pretrained ResNet-18 62.6\%, and scratch ResNet-18 51.7\% accuracy.
+  \item The probe leads at all four reduced fractions, reaching 82.8\% at 25\%.
+  \item ConvNeXt-T and ViT-S/16 were not trained on reduced subsets.
+\end{itemize}
+\end{columns}
+\smallnote{The full validation set is available at every fraction. This measures training data efficiency, not total annotation cost.}
+\end{frame}
+
+\begin{frame}{Effect of ImageNet Initialisation}
+\begin{columns}[c]
+\column{0.54\textwidth}
+\centering
+\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Training data & ImageNet & Random & Gain (pp) \\
+\midrule
+1\% & 62.6 & 51.7 & \textbf{+10.8} \\
+5\% & 72.8 & 63.8 & +9.0 \\
+10\% & 76.3 & 68.0 & +8.3 \\
+25\% & 81.6 & 76.0 & +5.6 \\
+100\% & 87.4 & 85.7 & \textbf{+1.7} \\
+\bottomrule
+\end{tabular}
+\smallnote{ResNet-18 test accuracy (\%), mean of three seeds. Gains as reported; displayed means are rounded.}
+\column{0.43\textwidth}
+\small
+\begin{itemize}
+  \item Same architecture, 128 px input and training recipe; matched subsets for both initialisations.
+  \item At each fraction, all three matched seed pairs favour ImageNet weights.
+  \item With a longer schedule and early stopping disabled (one seed), the full-data gap narrows from 2.0 to 1.0 points.
+\end{itemize}
+\end{columns}
+\vspace{5pt}
+\take{For ResNet-18 under the evaluated recipe, the observed pretraining gain is larger with fewer training labels.}
+\smallnote{All scratch ResNet-18 runs at 1\% stopped before the intended update budget; the longer-budget check is exploratory.}
+\end{frame}
+
+
+\begin{frame}{Class Performance}
+\centering
+\fig{slides_per_class}{\linewidth}
+\vspace{3pt}
+\begin{columns}[T]
+\column{0.48\textwidth}
+\small ViT-S/16 achieves high F1 for happiness (95.4\%), but only 48.4\% for contempt and 58.7\% for disgust.
+\column{0.48\textwidth}
+\small Contempt precision is 91.7\%, yet recall is 33.3\%. Only 16 contempt and 18 disgust test images are available.
+\end{columns}
+\smallnote{CNN and ViT-S/16, mean of three seeds; error bars denote $\pm1$ SD.}
+\end{frame}
+
+\begin{frame}{Annotation Agreement and Model Errors}
+\begin{columns}[c]
+\column{0.56\textwidth}
+\centering
+\fig{rq3_accuracy_by_agreement}{\linewidth}
+\column{0.41\textwidth}
+\small
+\begin{itemize}
+  \item ViT-S/16 accuracy: \textbf{63.0\%} at agreement below 60\%, versus \textbf{98.5\%} at 90\% or above.
+  \item For 84\% of ViT errors, at least one annotator selected the predicted class; 63\% have two or more such votes.
+  \item Lower agreement is associated with more errors; class frequency and difficulty may also contribute.
+\end{itemize}
+\end{columns}
+\smallnote{Agreement = votes for the assigned label / all votes for the eight expressions (single votes included). Minority votes do not make a prediction correct.}
+\end{frame}
+
+\begin{frame}{Facial Evidence from Grad-CAM}
+\begin{columns}[c]
+\column{0.52\textwidth}
+\centering
+\fig{faces_gradcam}{\linewidth}
+\smallnote{Selected correct predictions; maps for the reference label.}
+\column{0.45\textwidth}
+\small
+Grad-CAM highlights positive evidence for a class score at a selected layer.
+\[
+\delta=\frac{\text{share of heat in region}}{\text{share of image area}}
+\]
+\begin{itemize}
+  \item Surprise: eye density exceeds 1 for all four models (more heat than expected from area).
+  \item Happiness: mouth density exceeds 1 for the three pretrained models (scratch CNN: 0.88).
+  \item Heatmaps do not establish that a region is necessary for prediction.
+\end{itemize}
+\end{columns}
+\smallnote{867 sampled faces, landmarks detected on 91.7\%; seed 0, four models. Map resolution and layer choice differ.}
+\end{frame}
+
+\begin{frame}{Facial Region Occlusion}
+\begin{columns}[c]
+\column{0.57\textwidth}
+\centering
+\fig{slides_occlusion_happiness}{\linewidth}
+\smallnote{Happiness recall, mean of three seeds; four configurations plotted.}
+\column{0.40\textwidth}
+\small
+\begin{itemize}
+  \item Replace fixed eye or mouth bands with mean gray and evaluate the same face crops.
+  \item Happiness recall falls from 93--96\% to 5--27\% when the mouth is covered.
+  \item Scratch CNN: 93\% to 5\%, despite mouth heat density of 0.88.
+\end{itemize}
+\end{columns}
+\smallnote{Grad-CAM localises positive evidence; occlusion measures sensitivity to changed inputs. Unequal mask areas and adjacent regions limit interpretation.}
+\end{frame}
+
+
+\hustsectionpage{Robustness and Demonstration}
+
+
+\begin{frame}{Robustness to Image Perturbations}
+\begin{columns}[c]
+\column{0.60\textwidth}
+\centering
+\fig{rq5_robustness}{\linewidth}
+\smallnote{Accuracy change from clean faces (percentage points), mean of three seeds.}
+\column{0.37\textwidth}
+\small
+\begin{itemize}
+  \item Blur, noise, 16 px resolution and mouth occlusion cause the largest drops.
+  \item ViT-S/16 has the highest absolute accuracy in seven of nine tested conditions.
+  \item At 16 px, scratch ResNet-18 reaches 53.1\%, versus 50.8\% with ImageNet weights.
+\end{itemize}
+\end{columns}
+\smallnote{Perturbations are applied to face crops. This tests the classifiers, not the face detector. CLIP is not included.}
+\end{frame}
+
+
+\begin{frame}{Evaluation on Synthetic Faces}
+\centering
+\fig{faces_ffer}{0.85\textwidth}
+\vspace{4pt}
+\begin{columns}[T]
+\column{0.53\textwidth}
+\centering\small
+\renewcommand{\arraystretch}{1.1}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Model & FERPlus acc. & FFER acc. & FFER F1 \\
+\midrule
+CNN & 86.2 & 46.3 & 44.1 \\
+ResNet-18 (scratch) & 85.7 & 44.8 & 42.8 \\
+ResNet-18 & 87.4 & 44.9 & 42.4 \\
+ConvNeXt-T & 87.9 & 49.3 & 48.3 \\
+ViT-S/16 & 88.8 & 45.3 & 43.0 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\smallnote{Mean scores (\%); FFER macro-F1 over seven classes. Full results in backup.}
+\column{0.44\textwidth}
+\small
+\begin{itemize}
+  \item Haar detector finds faces in 17,936 of 21,175 portraits (84.7\%). Only these are evaluated.
+  \item Model ranking changes; both ResNet-18 variants score about 45\%.
+  \item Synthetic images, unverified prompt labels and class balance differ from FERPlus.
+\end{itemize}
+\end{columns}
+\smallnote{Exploratory evaluation on detected FFER faces (Bobojanov, 2023), not an estimate of accuracy on real-world images.}
+\end{frame}
+
+\begin{frame}{Application Demonstration}
+\centering
+\img{faces_demo}{\textwidth}
+\vspace{7pt}
+\small
+\begin{itemize}
+  \item ViT-S/16 inference on FERPlus and FFER images, with the CNN prediction for comparison.
+  \item Reference label, prediction, softmax score and Grad-CAM. Left: correct prediction; right: an error.
+\end{itemize}
+\smallnote{Softmax scores are not calibrated probabilities. Educational demonstration using dataset images.}
+\end{frame}
+
+
+\hustsectionpage{Conclusion}
+
+
+\begin{frame}{Conclusion}
+\begin{itemize}
+  \setlength{\itemsep}{7pt}
+  \item \textbf{Transfer learning:} ImageNet initialisation improves ResNet-18 accuracy by 10.8 points at 1\% and 1.7 at 100\%. The CLIP probe leads on the evaluated reduced subsets.
+  \item \textbf{Model behaviour:} rare classes remain difficult, accuracy is associated with annotation agreement, and happiness recognition is sensitive to mouth occlusion.
+  \item \textbf{Reliability:} performance falls under image degradation and the ranking changes on the synthetic external dataset.
+\end{itemize}
+\vspace{6pt}
+\textbf{Limitations and next steps}\par
+\small Repeat longer schedules with more seeds and matched stopping rules; extend the initialisation control to other backbones and evaluate on a human-verified external dataset.
+\end{frame}
+
+
+\hustthankyou
+
+\appendix
+\hustsectionpage{Backup slides}
+\begin{frame}{Annotation Distribution}
 \begin{columns}[c]
 \column{0.5\textwidth}
 \centering
@@ -146,36 +477,7 @@
 \end{columns}
 \end{frame}
 
-\begin{frame}{Pipeline: from data to a prediction}
-\centering
-\arch{pipeline}{\textwidth}
-
-\vspace{8pt}
-\small Shaded: the same preprocessing in both lanes. CNN: 48\,px, 1 channel; ResNet-18, ConvNeXt-T: 128\,px; ViT-S/16: 224\,px, gray face copied to 3 channels.
-\end{frame}
-
-\begin{frame}{Method: four ways to use the labels}
-\centering
-\arch{regimes}{\textwidth}
-
-\vspace{2pt}
-\small From (a) to (d), more of the model is learned from FERPlus labels. In (d) the backbone and the new classification head are both fine-tuned.
-\end{frame}
-
-\begin{frame}{Method: the models we compare}
-\small
-\renewcommand{\arraystretch}{1.2}
-\centering
-\tab{models}
-
-\vspace{8pt}
-\begin{block}{Why these models}
-\small \textbf{Transfer axis:} CLIP; fine-tuned ResNet-18 (the standard transfer backbone) vs.\ the \emph{same} ResNet-18 from random weights (only the initialisation changes); the scratch CNN (the classic FER baseline). \textbf{Family axis:} ResNet-18, ConvNeXt-T and ViT-S/16, a CNN--Transformer pair of similar size; these also differ in size, input and pretraining data, so they are compared as complete configurations.
-\end{block}
-\smallnote{Layer-by-layer diagrams with measured tensor shapes are in the backup slides.}
-\end{frame}
-
-\begin{frame}{Method: training and model selection protocol}
+\begin{frame}{Training Configuration}
 \begin{columns}[T]
 \column{0.52\textwidth}
 \small
@@ -185,7 +487,7 @@
   \item Loss: cross-entropy with label smoothing $\varepsilon=0.1$
 \end{itemize}
 \[
-\mathcal L=-\textstyle\sum_{k} q_k\log f_\theta(x)_k,\quad q_k=(1-\varepsilon)\,\mathbb 1[k=y]+\tfrac{\varepsilon}{8}
+\mathcal L=-\textstyle\sum_{k} q_k\log f_\theta(x)_k,\quad q_k=(1-\varepsilon)\,\mathbf{1}[k=y]+\tfrac{\varepsilon}{8}
 \]
 \smallnote{Label smoothing reduces overconfidence in majority-label supervision. It does not use each image's vote distribution.}
 \column{0.45\textwidth}
@@ -200,84 +502,35 @@
 \end{columns}
 \end{frame}
 
-\begin{frame}{Method: evaluation}
-\begin{columns}[T]
+\begin{frame}{Evaluation Metrics}
+\small\begin{columns}[T]
 \column{0.47\textwidth}
 \textbf{Metrics} (FERPlus test set, 3,153 faces)
 \begin{align*}
-\text{Acc}&=\frac1N\sum_{n=1}^{N}\mathbb 1[\hat y_n=y_n]\\
+\text{Acc}&=\frac1N\sum_{n=1}^{N}\mathbf{1}[\hat y_n=y_n]\\
 \text{Macro-F1}&=\frac1K\sum_{k=1}^{K}\frac{2P_kR_k}{P_k+R_k}
 \end{align*}
 \small $P_k, R_k$: precision and recall of class $k$. Macro-F1 weighs the rare classes (disgust, contempt) like the frequent ones.
 
-\vspace{6pt}
-\textbf{Comparing two models:} McNemar test and a paired bootstrap 95\% interval, for every pair of seeds.
+\vspace{3pt}
+\textbf{Comparing two models:} McNemar test and paired bootstrap (1,000 resamples); matched seeds for data efficiency, all pairs for full-data comparison. Tests are descriptive; no multiple-comparison correction.
 \column{0.5\textwidth}
-\textbf{Where the model looks:} Grad-CAM for the label, then per face region
+\textbf{Facial evidence:} Grad-CAM for the label, then per face region
 \[
 \delta(\text{region})=\frac{\text{share of heat in region}}{\text{share of image area}}
 \]
 \small $\delta>1$: the region gets more heat than its size implies. Regions (eyes, brows, nose, mouth) come from face landmarks.
 
-\vspace{6pt}
+\vspace{3pt}
 \textbf{Other analyses:} retrain on 1--100\% of the labels, also with twice the budget; compare model confusions with the annotators' votes (rank correlation); test under image perturbations and on another dataset.
 \end{columns}
 \end{frame}
 
-% ================================================================== Results
-\hustsectionpage{Results}
-
-\begin{frame}{How much should be learned from the labels?}
-\begin{columns}[T]
-\column{0.56\textwidth}
-\small
-\begin{adjustbox}{max width=\linewidth}
-\begin{tabular}{@{}llcc@{}}
-\toprule
-Learned from labels & Model & Accuracy (\%) & Macro-F1 (\%) \\
-\midrule
-Nothing & CLIP zero-shot & 43.0 & 33.8 \\
-One linear layer & CLIP probe & 84.0 & 62.1 \\
-All, from ImageNet & ResNet-18 & 87.4 $\pm$ 0.3 & 74.6 $\pm$ 0.8 \\
-All, from random & ResNet-18 (scratch) & 85.7 $\pm$ 0.4 & 71.8 $\pm$ 0.4 \\
-All, from random & CNN (scratch) & 86.2 $\pm$ 0.4 & 70.8 $\pm$ 1.3 \\
-\bottomrule
-\end{tabular}
-\end{adjustbox}
-\smallnote{Mean $\pm$ SD over 3 seeds, FERPlus test, all 25,060 training labels. CLIP rows are one deterministic run each.}
-\column{0.42\textwidth}
-\small
-\begin{itemize}
-  \item Text prompts alone do not work (43.0\%).
-  \item One linear layer on the same CLIP features: 84.0\%. The expression information is already in the features.
-  \item Same ResNet-18, all labels: ImageNet weights add \textbf{1.7} points (macro-F1 +2.8).
-  \item From scratch, the larger ResNet-18 is no better than the small CNN.
-\end{itemize}
-\take{task-specific training is needed; with many labels, a pretrained start adds little.}
-\end{columns}
-\end{frame}
-
-\begin{frame}{How many labelled images are needed?}
-\begin{columns}[c]
-\column{0.52\textwidth}
-\centering
-\fig{rq2_data_efficiency}{0.92\linewidth}
-\smallnote{Shaded: $\pm1$ SD over 3 seeds; log scale. Hollow squares: the same ResNet-18 from random weights.}
-\column{0.46\textwidth}
-\small
-\begin{itemize}
-  \item Subsets keep the class proportions: 1\% = 255 images, but only \textbf{2} disgust, \textbf{2} contempt, 6 fear.
-  \item At 1\%: CLIP probe 76.1, ResNet-18 62.6, CNN 54.4, ResNet-18 from scratch 51.7\%.
-  \item With few labels, the linear probe (fewest weights learned) is best, up to 25\%.
-\end{itemize}
-\take{the fewer the labels, the more a pretrained start helps, and the less of the model should be learned from them.}
-\end{columns}
-\end{frame}
-
-\begin{frame}{Same network, ImageNet vs.\ random weights}
+\begin{frame}{Detailed Initialisation Comparison}
 \begin{columns}[T]
 \column{0.56\textwidth}
 \footnotesize
+\begin{adjustbox}{max width=\linewidth}
 \begin{tabular}{@{}lcccc@{}}
 \toprule
 Labels & ImageNet & Random & Gain (pp) & Sig.\ pairs \\
@@ -289,10 +542,12 @@ Labels & ImageNet & Random & Gain (pp) & Sig.\ pairs \\
 100\% & 87.4 & 85.7 & \textbf{+1.7} [+0.9, +2.2] & 2/3 \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 
-\smallnote{ResNet-18, 128\,px, same protocol; accuracy (\%), mean of 3 seeds. Gain: mean [min, max] over seed pairs trained on the same label subset. Sig.: McNemar $p<0.05$.}
+\smallnote{ResNet-18, 128\,px, same protocol; accuracy (\%), mean of 3 seeds. Gain: mean [min, max] over seed pairs trained on the same label subset. Sig.: unadjusted McNemar $p<0.05$.}
 
 \vspace{4pt}
+\begin{adjustbox}{max width=\linewidth}
 \begin{tabular}{@{}llccc@{}}
 \toprule
 Labels & Init. & Standard & $2\times$ budget & Change \\
@@ -303,23 +558,25 @@ Labels & Init. & Standard & $2\times$ budget & Change \\
 1\% & Random & 52.1 & 53.6 & +1.4 \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 
 \smallnote{Seed 0; $2\times$ budget: 60 epochs or 3,000 updates, no early stopping.}
 \column{0.42\textwidth}
 \small
 \begin{itemize}
   \item Criterion fixed \emph{before} the run: gain at 1\% $>$ gain at 100\%, on average and in each seed pair. Met in all 3 pairs.
-  \item The CNN comparison understated pretraining: ResNet-18 from scratch is below the CNN at every fraction.
-  \item Twice the budget, all labels: the gap halves (2.0 $\to$ 1.0), so part of it is faster optimisation. With 1\%: it stays (9.4 $\to$ 10.2).
+  \item All scratch ResNet-18 runs at 1\% stopped before 1,500 updates.
+  \item Longer training and disabled early stopping narrow the full-data gap (2.0 $\to$ 1.0); at 1\% it remains large (9.4 $\to$ 10.2). One seed cannot isolate the mechanism.
 \end{itemize}
-\take{pretrained features matter when labels are scarce; with many labels the gain is small and partly speed.}
+\take{the gain is larger with few labels; the budget result is exploratory.}
 \end{columns}
 \end{frame}
 
-\begin{frame}{Does the architecture family matter?}
+\begin{frame}{Architecture Comparison and Statistical Tests}
 \begin{columns}[T]
 \column{0.52\textwidth}
 \small
+\begin{adjustbox}{max width=\linewidth}
 \begin{tabular}{@{}lccc@{}}
 \toprule
 Fine-tuned & Accuracy (\%) & Macro-F1 (\%) & Params \\
@@ -329,47 +586,32 @@ ConvNeXt-T & 87.9 $\pm$ 0.8 & 75.7 $\pm$ 0.9 & 27.8M \\
 ViT-S/16 & 88.8 $\pm$ 0.5 & 76.6 $\pm$ 0.6 & 21.7M \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 
 \vspace{6pt}
 \footnotesize
+\begin{adjustbox}{max width=\linewidth}
 \begin{tabular}{@{}lcc@{}}
-ViT-S/16 minus & $\Delta$Acc, mean [range] & 95\% CI $>0$ \\
+ViT-S/16 minus & $\Delta$Acc, mean [range] & McNemar $p<0.05$ \\
 \midrule
 CNN (scratch) & $+2.7$ [$+1.8$, $+3.5$] & 9/9 pairs \\
 ResNet-18 & $+1.4$ [$+0.8$, $+2.3$] & 7/9 pairs \\
 ConvNeXt-T & $+0.9$ [$-0.3$, $+2.2$] & 4/9 pairs \\
 \end{tabular}
-\smallnote{McNemar and paired bootstrap for every pair of seeds.}
+\end{adjustbox}
+\smallnote{Unadjusted McNemar tests over all 3$\times$3 seed pairs; ViT vs.\ CNN: all 9 paired bootstrap intervals also exclude zero. Pairs are not independent.}
 \column{0.45\textwidth}
 \small
 \begin{itemize}
   \item The families differ by about \textbf{one point}; ViT-S/16 vs.\ ConvNeXt-T is not consistent across seeds.
   \item Gaps this small also depend on the recipe: with earlier hand-picked recipes the CNN ranked above ResNet-18.
-  \item The error, face-region and robustness findings that follow hold for all three families.
+  \item The configurations differ in pretraining, resolution and model size; this does not isolate architecture effects.
 \end{itemize}
-\take{the family matters less than how much is learned and how many labels there are.}
+\take{the tested fine-tuned configurations have relatively small accuracy differences.}
 \end{columns}
 \end{frame}
 
-\begin{frame}{Which expressions are easy, which are hard?}
-\centering
-\fig{slides_per_class}{0.9\linewidth}
-
-\small
-\begin{columns}[T]
-\column{0.5\textwidth}
-\begin{itemize}
-  \item \textbf{Easy:} happiness (ViT F1 95), surprise (89), neutral (90). \textbf{Hard:} contempt (48), disgust (59), fear (67).
-\end{itemize}
-\column{0.47\textwidth}
-\begin{itemize}
-  \item Rare classes: high precision, low recall. With 18 disgust and 16 contempt test images, one image moves recall by 5.6 / 6.3 points.
-\end{itemize}
-\end{columns}
-\smallnote{Mean of 3 seeds; error bars $\pm1$ SD; $n$ = test images with that label.}
-\end{frame}
-
-\begin{frame}{Model errors and human annotation disagreement}
+\begin{frame}{Human and Model Confusions}
 \begin{columns}[T]
 \column{0.55\textwidth}
 \centering
@@ -377,6 +619,7 @@ ConvNeXt-T & $+0.9$ [$-0.3$, $+2.2$] & 4/9 pairs \\
 
 \vspace{4pt}
 \footnotesize
+\begin{adjustbox}{max width=\linewidth}
 \begin{tabular}{@{}lcccc@{}}
 \toprule
 Annotators who chose the model's answer & 0 & 1 & 2 & $\geq$3 \\
@@ -385,19 +628,119 @@ CNN (scratch): share of its errors (\%) & 21 & 22 & 20 & 38 \\
 ViT-S/16: share of its errors (\%) & 16 & 21 & 22 & 41 \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \column{0.43\textwidth}
 \small
 \begin{itemize}
-  \item Confusions correlate with human ones: Spearman $\rho$ = 0.71 (CLIP probe) to 0.85 (ViT).
+  \item Spearman correlation over 56 off-diagonal entries: $\rho=0.71$ (CLIP probe) to 0.85 (ViT). Entries are dependent.
   \item Shared: sadness$\to$neutral, fear$\to$surprise (boxed).
   \item In 84\% of ViT misclassifications at least one annotator chose the model's answer; in 21\% only one, a vote the majority rule ignores.
   \item ViT accuracy: 63.0\% below 60\% agreement, 98.5\% at $\geq$90\%.
 \end{itemize}
-\take{annotation ambiguity may contribute to model errors; it does not make them correct.}
+\take{Agreement is associated with errors; it does not establish causation or make minority predictions correct.}
 \end{columns}
 \end{frame}
 
-\begin{frame}{Which face regions does the model use?}
+\begin{frame}{Detailed Occlusion Results}
+\centering\small
+\begin{adjustbox}{max width=\linewidth}\tab{rq5_occlusion}\end{adjustbox}
+\smallnote{Recall (\%): clean / eyes covered / mouth covered; mean of three seeds.}
+\vspace{5pt}
+\begin{itemize}
+  \item Eye and mouth bands cover rows 12--24 and 31--47 of the $48\times48$ crops, respectively.
+  \item Surprise recall drops under both masks. Disgust and fear recall drops sharply under eye occlusion.
+  \item The masks differ in area, may cover neighbouring features and create inputs unlike training faces. The nose was not tested separately.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Detailed Robustness Results}
+\begin{columns}[c]
+\column{0.64\textwidth}
+\centering
+\footnotesize
+\begin{adjustbox}{max width=\linewidth}\tab{rq5_robustness}\end{adjustbox}
+\smallnote{Test accuracy (\%), mean of 3 seeds; change from clean in brackets. Applied to the FERPlus test faces: brightness $\times0.4$ / $\times1.8$, contrast $\times0.4$, blur radius 1.2, Gaussian noise $\sigma=20$, 16\,px down-and-up (low resolution), 25$^\circ$ rotation, mean-gray band over eyes or mouth.}
+\column{0.33\textwidth}
+\small
+\begin{itemize}
+  \item Smaller drops under dim light, low contrast and tilt.
+  \item Large drops: blur, noise, low resolution, a covered mouth.
+  \item ViT leads in 7 of 9 conditions; CNN leads under blur and low resolution.
+  \item Scratch ResNet-18 leads its pretrained counterpart under blur, noise and low resolution.
+  \item Tests the classifier on face crops only, not the face detector.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Synthetic Dataset Evaluation Protocol}
+\centering\small
+\begin{adjustbox}{max width=\linewidth,max totalheight=2.9cm}\tab{rq5}\end{adjustbox}
+\smallnote{Mean $\pm$ SD over three seeds for accuracy; FFER macro-F1 over seven present classes.}
+\vspace{5pt}
+\begin{itemize}
+  \item 21,175 Stable Diffusion portraits; Haar detects faces in 17,936 (84.7\%). All five networks use the same detected subset.
+  \item Seven prompt-defined classes (no contempt); contempt predictions count as errors. CLIP is not evaluated externally.
+  \item Unverified labels, class balance and framing differ. Similar ResNet-18 scores do not establish statistical equivalence.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Limitations and Future Work}
+\footnotesize\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{Limitations}
+\begin{itemize}
+  \item Same-architecture control for ResNet-18 only; the families are compared as complete configurations.
+  \item One budget seed, altered stopping rules; early stops at 1\%; full validation set retained.
+  \item Only the learning rate was tuned; three configurations chose the grid's edge.
+  \item Small gray web images; 18 disgust, 16 contempt test faces.
+  \item Synthetic perturbations and unverified FFER labels; detected faces only; no external CLIP test.
+  \item Grad-CAM: one seed, selected layers; scratch ResNet-18 excluded. Unequal occlusion areas.
+\end{itemize}
+\column{0.47\textwidth}
+\textbf{Future work}
+\begin{itemize}
+  \item Longer schedules with several seeds; the same control for ConvNeXt-T and ViT-S/16.
+  \item Train on the vote distribution instead of the majority label.
+  \item Check FFER labels by hand; add a real external dataset (RAF-DB, JAFFE).
+  \item Occlusion of the nose and of control regions of equal area.
+  \item Fairness across demographic groups.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{CNN Architecture}
+\centering
+\arch{arch_cnn}{0.9\textwidth}
+
+\vspace{2pt}
+\small Each max-pool halves the map: $48\to24\to12\to6\to3$. Native $48{\times}48$ input; every weight starts random.
+\end{frame}
+
+\begin{frame}{ConvNeXt-T Architecture}
+\centering
+\arch{arch_convnext}{0.74\textwidth}
+
+\vspace{2pt}
+{\small A CNN redesigned with Transformer ideas: $7{\times}7$ depthwise kernels, LayerNorm, an inverted MLP.}
+\end{frame}
+
+\begin{frame}{Vision Transformer Architecture}
+\centering
+\arch{arch_vit}{\textwidth}
+
+\vspace{8pt}
+\small The face becomes 196 patch tokens; self-attention lets every patch use every other patch from the first block.
+\end{frame}
+
+\begin{frame}{Synthetic Faces per Class}
+\centering\small
+\tab{rq5_ffer_per_class}
+
+\vspace{4pt}
+\smallnote{Recall (\%) per class on FFER, mean of three seeds; last column: share of that class predicted as neutral by ViT-S/16.}
+\end{frame}
+
+\begin{frame}{Grad-CAM Region Density}
 \begin{columns}[c]
 \column{0.5\textwidth}
 \centering
@@ -421,222 +764,64 @@ Disgust $\to$ nose & \textbf{2.31} & \textbf{1.90} & \textbf{2.19} & \textbf{1.3
 \raggedright
 \begin{itemize}
   \item Surprise $\to$ eyes: $\delta>1$ for all four models.
-  \item Happiness $\to$ mouth for the pretrained models, not for the scratch CNN.
-  \item Some patterns are consistent with facial cues described in FACS. Maps have different resolutions (8--14 px) and show sensitivity, not the full decision process.
+  \item Happiness mouth density exceeds one for pretrained models, not for the scratch CNN.
+  \item Some patterns are consistent with facial cues described in FACS. Maps have different resolutions (8--14 px) and reflect positive evidence, not the full decision process.
 \end{itemize}
 \end{columns}
 \end{frame}
 
-\begin{frame}{Occlusion analysis of facial regions}
-\begin{columns}[c]
-\column{0.5\textwidth}
-\centering
-\fig{slides_occlusion_happiness}{\linewidth}
-\column{0.48\textwidth}
-\small
-\centering
-\tab{rq5_occlusion}
-\smallnote{Recall (\%): clean / eyes covered / mouth covered; mean of 3 seeds.}
-\raggedright
+
+\begin{frame}{Training Subset Protocol}
 \begin{itemize}
-  \item The models are highly sensitive to occlusion of the mouth region when recognising happiness.
-  \item Surprise drops with either band covered; disgust and fear almost vanish with the eyes covered.
-  \item Covered faces are also unlike training images, and the nose was not tested.
+  \item Class-stratified, nested training subsets are redrawn for each seed. Both ResNet-18 initialisations share the same subset within a seed.
+  \item At 1\%: 255 training images, including 2 disgust, 2 contempt and 6 fear.
+  \item Small-subset runs are scheduled for at least 1,500 updates, but 10 of 36 subset runs stopped sooner, including all three scratch ResNet-18 runs at 1\%.
+  \item Validation (3,199) and test (3,153) remain fixed at every fraction.
+  \item At 1\%, macro-F1: CLIP probe 44.3\%, pretrained ResNet-18 36.1\%, scratch CNN 28.8\%.
 \end{itemize}
-\end{columns}
 \end{frame}
 
-% ================================================================== Beyond the benchmark
-\hustsectionpage{Beyond the benchmark}
-
-\begin{frame}{Robustness to image perturbations}
-\begin{columns}[c]
-\column{0.58\textwidth}
-\centering
-\footnotesize
-\tab{rq5_robustness}
-\smallnote{Test accuracy (\%), mean of 3 seeds; change from clean in brackets. Applied to the FERPlus test faces: brightness $\times0.4$ / $\times1.8$, contrast $\times0.4$, blur radius 1.2, Gaussian noise $\sigma=20$, 16\,px down-and-up (low resolution), 25$^\circ$ rotation, mean-gray band over eyes or mouth.}
-\column{0.4\textwidth}
-\small
+\begin{frame}{Team Contributions}
 \begin{itemize}
-  \item Relatively tolerant of the tested dim light, low contrast and head tilt ($-3$ to $-8$).
-  \item Large drops: blur, noise, low resolution, a covered mouth.
-  \item No model is most robust everywhere: ViT-S/16 is best in 7 of 9 conditions, the scratch CNN under blur and low resolution.
-  \item Same ResNet-18: pretraining helps under dim light and tilt, but the scratch version is \emph{better} under blur, noise and low resolution.
-  \item Tests the classifier on face crops only, not the face detector.
+  \item \textbf{Vũ Thường Tín:} coordination, system and demo, analysis pipeline, perturbation and external dataset experiments.
+  \item \textbf{Đoàn Phương Khang:} shared protocol training, ResNet-18 control and extended budget, report and slides.
+  \item \textbf{Lê Xuân Nhật Khôi:} pilot training, CLIP baselines, learning strategy, data fraction and Grad-CAM analyses.
+  \item \textbf{Bùi Nguyên Vũ:} pilot training, aggregation and statistical analysis of errors, robustness and external results.
 \end{itemize}
-\end{columns}
-\end{frame}
-
-\begin{frame}{Synthetic faces from another source (FFER)}
-\centering
-\fig{faces_ffer}{0.86\textwidth}
-
-\begin{columns}[T]
-\column{0.5\textwidth}
-\centering\small
-\tab{rq5}
-\smallnote{17,936 AI-generated faces (Stable Diffusion; Bobojanov, 2023, CC BY 4.0), 13--15\% per class, cropped with our Haar detector. 7 classes, no contempt: a contempt prediction counts as an error (<0.6\% of predictions); macro-F1 over the 7 classes.}
-\column{0.47\textwidth}
-\small
-\begin{itemize}
-  \item All drop to 45--49\%; the FERPlus ranking is not kept (ViT 45.3, CNN 46.3).
-  \item Same ResNet-18: 44.9\% pretrained, 44.8\% scratch: the pretraining gain disappears.
-  \item Sadness and fear mostly predicted as neutral.
-  \item FFER differs at once: synthetic faces, unchecked prompt labels, balanced classes, framing. The drop has no single cause; comparing models is fair.
-\end{itemize}
-\end{columns}
-\end{frame}
-
-\begin{frame}{Demo}
-\centering
-\img{faces_demo}{\textwidth}
-
-\vspace{4pt}
-\begin{columns}[T]
-\column{0.5\textwidth}
-\small
-\begin{itemize}
-  \item A browser page runs the inference pipeline with ViT-S/16 on FERPlus test faces and FFER faces.
-  \item Shows the model on the benchmark and beyond it.
-\end{itemize}
-\column{0.47\textwidth}
-\small
-\begin{itemize}
-  \item Each face: reference label, predicted label, softmax score (not a calibrated probability), Grad-CAM, CNN for comparison.
-  \item Left: a match, with Grad-CAM. Right: an error.
-\end{itemize}
-\end{columns}
-\end{frame}
-
-% ================================================================== Conclusion
-\hustsectionpage{Conclusion}
-
-\begin{frame}{Key findings}
-\begin{enumerate}
-  \item \textbf{How much to learn:} text prompts alone fail (43\%); a linear probe on CLIP reaches 84\%, full fine-tuning 87--89\%.
-  \item \textbf{Labels:} same ResNet-18, ImageNet weights add +10.8 points at 1\% and +1.7 at 100\%, in every seed pair; with many labels part of the gain is only faster training. With few labels, the linear probe is best.
-  \item \textbf{Architecture family:} about one point apart, not consistent across seeds.
-  \item \textbf{Errors:} confusions follow the annotators' ($\rho$ 0.71--0.85); most errors fall on faces people disagree on.
-  \item \textbf{Face regions:} pretrained models use the mouth for happiness and the eyes for surprise; covering the mouth cuts happiness recall to 5--27\%.
-  \item \textbf{Beyond the benchmark:} large drops under blur, noise and low resolution; 45--49\% on synthetic faces, where the ranking changes and the pretraining gain vanishes.
-\end{enumerate}
-\end{frame}
-
-\begin{frame}{Limitations and future work}
-\begin{columns}[T]
-\column{0.5\textwidth}
-\textbf{Limitations}
-\small
-\begin{itemize}
-  \item Same-architecture control for ResNet-18 only; the families are compared as complete configurations.
-  \item Budget check on one seed; with all labels both models still improved at its end.
-  \item Only the learning rate was tuned; three configurations chose the grid's edge.
-  \item Small gray web images; 18 disgust, 16 contempt test faces.
-  \item Synthetic perturbations; FFER labels are unchecked prompts.
-  \item Grad-CAM: one seed, one layer per model.
-\end{itemize}
-\column{0.47\textwidth}
-\textbf{Future work}
-\small
-\begin{itemize}
-  \item Longer schedules with several seeds; the same control for ConvNeXt-T and ViT-S/16.
-  \item Train on the vote distribution instead of the majority label.
-  \item Check FFER labels by hand; add a real external dataset (RAF-DB, JAFFE).
-  \item Occlusion of the nose and of control regions of equal area.
-  \item Fairness across demographic groups.
-\end{itemize}
-\end{columns}
+\smallnote{All members reviewed the report.}
 \end{frame}
 
 \begin{frame}{References}
-\small
-\noindent\hangindent=1.2em Barrett, L.\,F., Adolphs, R., Marsella, S., Martinez, A.\,M. and Pollak, S.\,D. (2019). Emotional expressions reconsidered. \emph{Psychological Science in the Public Interest}, 20(1), 1--68.\par\vspace{4pt}
-\noindent\hangindent=1.2em Barsoum, E., Zhang, C., Canton Ferrer, C. and Zhang, Z. (2016). Training deep networks for facial expression recognition with crowd-sourced label distribution. \emph{ICMI}.\par\vspace{4pt}
-\noindent\hangindent=1.2em Bobojanov, S. (2023). The Synthetic Fake Facial Emotion Recognition (FFER) dataset. Mendeley Data, V2, doi:10.17632/f7rs6bzkbc.2.\par\vspace{4pt}
-\noindent\hangindent=1.2em Dietterich, T.\,G. (1998). Approximate statistical tests for comparing supervised classification learning algorithms. \emph{Neural Computation}, 10(7).\par\vspace{4pt}
-\noindent\hangindent=1.2em Dosovitskiy, A. et al. (2021). An image is worth 16$\times$16 words: Transformers for image recognition at scale. \emph{ICLR}.\par\vspace{4pt}
-\noindent\hangindent=1.2em Efron, B. and Tibshirani, R.\,J. (1993). \emph{An Introduction to the Bootstrap}. Chapman \& Hall.\par\vspace{4pt}
-\noindent\hangindent=1.2em Ekman, P. and Friesen, W.\,V. (1978). \emph{Facial Action Coding System}. Consulting Psychologists Press.\par\vspace{4pt}
-\noindent\hangindent=1.2em Goodfellow, I.\,J. et al. (2013). Challenges in representation learning: a report on three machine learning contests. \emph{ICONIP}.\par\vspace{4pt}
+\footnotesize
+\begin{enumerate}
+\setbeamertemplate{enumerate item}{\color{black}[\insertenumlabel]}
+\setlength{\itemsep}{4pt}
+\item Barrett, L.\,F., Adolphs, R., Marsella, S., Martinez, A.\,M. and Pollak, S.\,D. (2019). Emotional expressions reconsidered. \emph{Psychological Science in the Public Interest}, 20(1), 1--68.
+\item Barsoum, E., Zhang, C., Canton Ferrer, C. and Zhang, Z. (2016). Training deep networks for facial expression recognition with crowd-sourced label distribution. \emph{ICMI}.
+\item Bobojanov, S. (2023). The Synthetic Fake Facial Emotion Recognition (FFER) dataset. Mendeley Data, V2, doi:10.17632/f7rs6bzkbc.2.
+\item Dietterich, T.\,G. (1998). Approximate statistical tests for comparing supervised classification learning algorithms. \emph{Neural Computation}, 10(7).
+\item Dosovitskiy, A. et al. (2021). An image is worth 16$\times$16 words: Transformers for image recognition at scale. \emph{ICLR}.
+\item Efron, B. and Tibshirani, R.\,J. (1993). \emph{An Introduction to the Bootstrap}. Chapman \& Hall.
+\item Ekman, P. and Friesen, W.\,V. (1978). \emph{Facial Action Coding System}. Consulting Psychologists Press.
+\item Goodfellow, I.\,J. et al. (2013). Challenges in representation learning: a report on three machine learning contests. \emph{ICONIP}.
+\end{enumerate}
 \end{frame}
 
 \begin{frame}{References (continued)}
-\small
-\noindent\hangindent=1.2em He, K., Zhang, X., Ren, S. and Sun, J. (2016). Deep residual learning for image recognition. \emph{CVPR}.\par\vspace{4pt}
-\noindent\hangindent=1.2em Kartynnik, Y., Ablavatski, A., Grishchenko, I. and Grundmann, M. (2019). Real-time facial surface geometry from monocular video on mobile GPUs. arXiv:1907.06724.\par\vspace{4pt}
-\noindent\hangindent=1.2em Liu, Z., Mao, H., Wu, C.-Y., Feichtenhofer, C., Darrell, T. and Xie, S. (2022). A ConvNet for the 2020s. \emph{CVPR}.\par\vspace{4pt}
-\noindent\hangindent=1.2em Loshchilov, I. and Hutter, F. (2019). Decoupled weight decay regularization. \emph{ICLR}.\par\vspace{4pt}
-\noindent\hangindent=1.2em Radford, A. et al. (2021). Learning transferable visual models from natural language supervision. \emph{ICML}.\par\vspace{4pt}
-\noindent\hangindent=1.2em Selvaraju, R.\,R., Cogswell, M., Das, A., Vedantam, R., Parikh, D. and Batra, D. (2017). Grad-CAM: visual explanations from deep networks via gradient-based localization. \emph{ICCV}.\par\vspace{4pt}
-\noindent\hangindent=1.2em Steiner, A. et al. (2022). How to train your ViT? Data, augmentation, and regularization in vision transformers. \emph{TMLR}.\par\vspace{4pt}
-\noindent\hangindent=1.2em Viola, P. and Jones, M. (2001). Rapid object detection using a boosted cascade of simple features. \emph{CVPR}.\par\vspace{4pt}
-\noindent\hangindent=1.2em Wightman, R. (2019). PyTorch image models. GitHub repository.\par\vspace{4pt}
+\footnotesize
+\begin{enumerate}
+\setbeamertemplate{enumerate item}{\color{black}[\insertenumlabel]}
+\setlength{\itemsep}{4pt}
+\setcounter{enumi}{8}
+\item He, K., Zhang, X., Ren, S. and Sun, J. (2016). Deep residual learning for image recognition. \emph{CVPR}.
+\item Kartynnik, Y., Ablavatski, A., Grishchenko, I. and Grundmann, M. (2019). Real-time facial surface geometry from monocular video on mobile GPUs. arXiv:1907.06724.
+\item Liu, Z., Mao, H., Wu, C.-Y., Feichtenhofer, C., Darrell, T. and Xie, S. (2022). A ConvNet for the 2020s. \emph{CVPR}.
+\item Loshchilov, I. and Hutter, F. (2019). Decoupled weight decay regularization. \emph{ICLR}.
+\item Radford, A. et al. (2021). Learning transferable visual models from natural language supervision. \emph{ICML}.
+\item Selvaraju, R.\,R., Cogswell, M., Das, A., Vedantam, R., Parikh, D. and Batra, D. (2017). Grad-CAM: visual explanations from deep networks via gradient-based localization. \emph{ICCV}.
+\item Steiner, A. et al. (2022). How to train your ViT? Data, augmentation, and regularization in vision transformers. \emph{TMLR}.
+\item Viola, P. and Jones, M. (2001). Rapid object detection using a boosted cascade of simple features. \emph{CVPR}.
+\item Wightman, R. (2019). PyTorch image models. GitHub repository.
+\end{enumerate}
 \end{frame}
-
-\hustthankyou
-
-% ================================================================== Backup
-\appendix
-\hustsectionpage{Backup slides}
-
-\begin{frame}{Backup \textbullet{} CNN trained from scratch}
-\centering
-\arch{arch_cnn}{0.9\textwidth}
-
-\vspace{2pt}
-\small Each max-pool halves the map: $48\to24\to12\to6\to3$. Native $48{\times}48$ input; every weight starts random.
-\end{frame}
-
-\begin{frame}{Backup \textbullet{} ResNet-18 (ImageNet-1k weights)}
-\centering
-\arch{arch_resnet}{0.74\textwidth}
-
-\vspace{2pt}
-{\small Skip connections: each block learns a correction to its input.}
-\end{frame}
-
-\begin{frame}{Backup \textbullet{} ConvNeXt-T (ImageNet-1k weights)}
-\centering
-\arch{arch_convnext}{0.74\textwidth}
-
-\vspace{2pt}
-{\small A CNN redesigned with Transformer ideas: $7{\times}7$ depthwise kernels, LayerNorm, an inverted MLP.}
-\end{frame}
-
-\begin{frame}{Backup \textbullet{} ViT-S/16 (ImageNet-21k, fine-tuned on ImageNet-1k)}
-\centering
-\arch{arch_vit}{\textwidth}
-
-\vspace{8pt}
-\small The face becomes 196 patch tokens; self-attention lets every patch use every other patch from the first block.
-\end{frame}
-
-\begin{frame}{Backup \textbullet{} Accuracy by annotator agreement}
-\begin{columns}[c]
-\column{0.55\textwidth}
-\centering
-\fig{rq3_accuracy_by_agreement}{\linewidth}
-\column{0.42\textwidth}
-\small
-\begin{itemize}
-  \item Bins of the share of votes on the label (test set): 366 images below 60\%, 1,394 at $\geq$90\%.
-  \item Every model, including the CLIP probe, is above 96\% on the high-agreement images.
-\end{itemize}
-\end{columns}
-\end{frame}
-
-\begin{frame}{Backup \textbullet{} Robustness, all conditions}
-\centering
-\fig{rq5_robustness}{0.72\textwidth}
-\end{frame}
-
-\begin{frame}{Backup \textbullet{} Synthetic faces per class}
-\centering\small
-\tab{rq5_ffer_per_class}
-
-\vspace{4pt}
-\smallnote{Recall (\%) per class on FFER, mean of three seeds; last column: share of that class predicted as neutral by ViT-S/16.}
-\end{frame}
-
 \end{document}
