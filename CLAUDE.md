@@ -10,7 +10,7 @@ Context for Claude Code (and for teammates) working in this repository.
 - **Task:** 8-class expression recognition on FER2013 faces with FERPlus majority labels (neutral, happiness, surprise, sadness, anger, disgust, fear, contempt).
 - **Language:** the team talks in Vietnamese; the report, slides and code are in English.
 
-The source of truth for the framing and the numbers is `report/main.tex`, `slides/main.tex` and the generated tables in `report/tables/`. The team edits the documents on Overleaf: after a change there, copy the sources back into `report/` and `slides/` and rebuild `Group8_report.pdf` and `Group8_slide.pdf` at the repository root.
+The source of truth for the framing and the numbers is `report/main.tex`, `slides/main.tex` and the generated tables in `report/tables/`. The team edits the documents on Overleaf: after a change there, copy the sources back into `report/` and `slides/` and rebuild `report/Group8_report.pdf` and `slides/Group8_slide.pdf`.
 
 ### Framing (decided; do not change without the lead)
 

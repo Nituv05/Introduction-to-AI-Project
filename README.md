@@ -6,8 +6,8 @@ anger, disgust, fear, contempt) on FER2013 images and compare ways of
 transferring a pretrained model: CLIP zero-shot, a linear probe on frozen CLIP
 features, training from scratch and full fine-tuning.
 
-- **Report:** [`Group8_report.pdf`](Group8_report.pdf) (source `report/main.tex`)
-- **Slides:** [`Group8_slide.pdf`](Group8_slide.pdf) (source `slides/main.tex`)
+- **Report:** [`report/Group8_report.pdf`](report/Group8_report.pdf) (source `report/main.tex`)
+- **Slides:** [`slides/Group8_slide.pdf`](slides/Group8_slide.pdf) (source `slides/main.tex`)
 
 ## Main results
 
