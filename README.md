@@ -1,6 +1,6 @@
 # Transfer Learning for Facial Expression Recognition
 
-Course project, Introduction to AI (IT3160E), HUST, Group 8. We classify a face
+Course project, Introduction to AI (IT3160E) Group 8. We classify a face
 into one of eight FERPlus expressions (neutral, happiness, surprise, sadness,
 anger, disgust, fear, contempt) on FER2013 images and compare ways of
 transferring a pretrained model: CLIP zero-shot, a linear probe on frozen CLIP
