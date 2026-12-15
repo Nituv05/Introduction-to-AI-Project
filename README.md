@@ -11,9 +11,6 @@ features, training from scratch and full fine-tuning.
 
 ## Team
 
-Group 8, IT3160E Introduction to Artificial Intelligence, semester 2026.1.
-Instructor: Dr. Đàm Quang Tuấn.
-
 | Member | Student ID | Contribution |
 |---|---|---|
 | Vũ Thường Tín (lead) | 20230091 | Coordination, system and demo, analysis pipeline, perturbation and second-dataset experiments |
