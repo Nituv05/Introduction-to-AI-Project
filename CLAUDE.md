@@ -10,7 +10,7 @@ Context for Claude Code (and for teammates) working in this repository.
 - **Task:** 8-class expression recognition on FER2013 faces with FERPlus majority labels (neutral, happiness, surprise, sadness, anger, disgust, fear, contempt).
 - **Language:** the team talks in Vietnamese; the report, slides and code are in English.
 
-The source of truth for the framing and the numbers is `report/main.tex` and the generated tables in `report/tables/`. `README.md`, `docs/PLAN.md` and `docs/TASKS.md` are **out of date**: they still use the old title ("From Scratch to Foundation Models"), RQ1–RQ5 and the webcam demo.
+The source of truth for the framing and the numbers is `report/main.tex`, `slides/main.tex` and the generated tables in `report/tables/`. The team edits the documents on Overleaf: after a change there, copy the sources back into `report/` and `slides/` and rebuild `Group8_report.pdf` and `Group8_slide.pdf` at the repository root.
 
 ### Framing (decided; do not change without the lead)
 
@@ -90,7 +90,8 @@ configs/fair/       the fair-protocol configs actually used (configs/*.yaml are 
 scripts/            run_fair.py (sweep/select/final/subsets, --assemble), analyze.py (all tables/figures),
                     rq5.py (robustness, occlusion, tables), crop_faces.py, export_overleaf.py,
                     build_figures.sh (TikZ), run_extra_gpu.sh (scratch control + budget check)
-demo/               export_html.py (the demo page), gallery.py (browse folders), app.py (old webcam demo)
+demo/               export_html.py (the demo page), gallery.py (browse folders), app.py (shared model loader;
+                    its webcam loop is no longer used)
 report/             main.tex (HUST template), refs.bib, tables/*.tex (generated except models.tex), figures/
 slides/             main.tex (HUST beamer theme)
 results/            tables/*.csv, figures/*.pdf|png, rq5/*.csv (committed; small)
@@ -132,7 +133,6 @@ python scripts/rq5.py tables
 python scripts/analyze.py --runs runs_paper
 ```
 
-`rq5.py` prints a harmless `SyntaxWarning` about `\%`.
 
 Build the documents with XeLaTeX via latexmk (TinyTeX works):
 
@@ -199,8 +199,7 @@ Learning rates and their caveats:
 
 ## Open items (as of 2026-12-15)
 
-- Upload `report_overleaf.zip` and `slides_overleaf.zip` to Overleaf.
-- Update `README.md` and `docs/PLAN.md` to the current title and framing, or mark them as historical.
+- Recompile on Overleaf after the last fixes (slide 34 "9/9 pairs", no hardware name, demo wording), or upload the zips from `scripts/export_overleaf.py`.
 - Optional: `demo/predict.py` for arbitrary images.
 - Optional: a domain classifier between FER and FFER crops, to measure how different the two sources are.
 - Prepare answers for likely questions:

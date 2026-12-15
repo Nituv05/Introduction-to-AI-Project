@@ -1,26 +1,22 @@
-"""RQ5: does the system hold up outside the FERPlus test set?
+"""Beyond the benchmark: perturbations, occlusion and the second dataset (FFER).
 
-Three parts, all with the trained checkpoints (no training):
+Two parts, both with the trained checkpoints (no training):
 
-  speed       time face detection + preprocessing + one forward pass per model
-              (seed 0) on this machine's CPU and, if present, Apple MPS / CUDA
   robustness  FERPlus test images under image perturbations
               (fer.robustness.CONDITIONS) for every full-data checkpoint
-  tables      turn the CSVs from both into LaTeX tables and a figure
+  tables      turn the CSVs into LaTeX tables and a figure, including the
+              occlusion table and the per-class FFER table
 
-    python scripts/rq5.py speed      --runs runs_paper
     python scripts/rq5.py robustness --runs runs_paper
     python scripts/rq5.py tables
 
-The real webcam set is evaluated separately (scripts/finish_rq5.sh), and its
-table comes from analyze.py.
+FFER itself is evaluated with fer.evaluate (external_ffer.json in each run).
 """
 
 from __future__ import annotations
 
 import argparse
 import sys
-import time
 from pathlib import Path
 
 import numpy as np
@@ -30,13 +26,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import analyze as A  # noqa: E402  (also puts src/ on sys.path and sets the figure style)
 
-import torch  # noqa: E402
 from PIL import Image  # noqa: E402
 
 from fer import CLASSES  # noqa: E402
 from fer import robustness as R  # noqa: E402
 from fer.data.ferplus import load_ferplus  # noqa: E402
-from fer.data.transforms import build_transforms, face_crop_to_fer  # noqa: E402
 from fer.evaluate import predict_images  # noqa: E402
 from fer.metrics import confusion_matrix, summarize  # noqa: E402
 from fer.models.factory import load_checkpoint  # noqa: E402
@@ -65,88 +59,6 @@ def test_images(args) -> tuple[list[Image.Image], np.ndarray]:
     return [Image.fromarray(data.images[i]) for i in idx], data.labels[idx]
 
 
-# ---------------------------------------------------------------- speed
-
-def _sync(device: torch.device) -> None:
-    if device.type == "cuda":
-        torch.cuda.synchronize()
-    elif device.type == "mps":
-        torch.mps.synchronize()
-
-
-def speed(args) -> None:
-    import cv2
-
-    from fer.face import FaceDetector
-
-    images, _ = test_images(args)
-    face = images[0]
-    devices = [torch.device("cpu")]
-    if torch.cuda.is_available():
-        devices.append(torch.device("cuda"))
-    elif torch.backends.mps.is_available():
-        devices.append(torch.device("mps"))
-
-    # Face detection on a 640x480 frame holding one upscaled test face (the demo's default camera size).
-    frame = np.full((480, 640, 3), 128, np.uint8)
-    big = cv2.resize(np.asarray(face), (240, 240), interpolation=cv2.INTER_CUBIC)
-    frame[120:360, 200:440] = big[..., None]
-    detector = FaceDetector()
-    for _ in range(5):
-        detector.largest_crop(frame)
-    t0 = time.perf_counter()
-    n_det = 50
-    for _ in range(n_det):
-        crop, _ = detector.largest_crop(frame)
-    detect_ms = (time.perf_counter() - t0) / n_det * 1000
-    print(f"face detection: {detect_ms:.1f} ms/frame (face found: {crop is not None})")
-
-    rows = []
-    for m, _, ckpt in checkpoints(args.runs, seeds=(0,)):
-        for device in devices:
-            model, spec, _ = load_checkpoint(ckpt, device)
-            model.eval()
-            tf = build_transforms(spec.img_size, spec.in_chans, spec.mean, spec.std, train=False)
-            crop_rgb = np.asarray(face.convert("RGB"))
-
-            def step():
-                x = tf(face_crop_to_fer(crop_rgb, bgr=False)).unsqueeze(0).to(device)
-                with torch.no_grad():
-                    p = torch.softmax(model(x).float(), 1)
-                _sync(device)
-                return p
-
-            for _ in range(args.warmup):
-                step()
-            t0 = time.perf_counter()
-            for _ in range(args.repeats):
-                step()
-            ms = (time.perf_counter() - t0) / args.repeats * 1000
-            rows.append({"model": m, "device": device.type, "img_size": spec.img_size,
-                         "n_params": sum(p.numel() for p in model.parameters()),
-                         "model_ms": ms, "detect_ms": detect_ms,
-                         "fps_end_to_end": 1000 / (ms + detect_ms)})
-            print(f"{m:14s} {device.type:4s} {ms:6.1f} ms/face  ~{1000 / (ms + detect_ms):5.1f} fps with detection")
-    out = args.out / "rq5"
-    out.mkdir(parents=True, exist_ok=True)
-    df = pd.DataFrame(rows)
-    df.to_csv(out / "speed.csv", index=False)
-    meta = {"cpu": _cpu_name(), "torch": torch.__version__}
-    (out / "speed_machine.txt").write_text("\n".join(f"{k}: {v}" for k, v in meta.items()) + "\n")
-    print(f"wrote {out / 'speed.csv'}  ({meta['cpu']})")
-
-
-def _cpu_name() -> str:
-    import platform
-    import subprocess
-
-    try:
-        return subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True,
-                              check=True).stdout.strip()
-    except Exception:
-        return platform.processor() or platform.machine()
-
-
 # ---------------------------------------------------------------- robustness
 
 def robustness(args) -> None:
@@ -155,7 +67,7 @@ def robustness(args) -> None:
     images, labels = test_images(args)
     device = pick_device(args.device)
     conditions = {c: R.apply(c, images) for c in R.CONDITIONS}
-    rows, cms = [], []
+    rows = []
     for m, s, ckpt in checkpoints(args.runs, models=args.models):
         model, spec, _ = load_checkpoint(ckpt, device)
         model.eval()
@@ -239,24 +151,6 @@ def tables(args) -> None:
         ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), frameon=False, ncols=4)
         A.save(fig, out / "figures", "rq5_robustness")
 
-    spd = out / "rq5" / "speed.csv"
-    if spd.exists():
-        s = pd.read_csv(spd)
-        s.to_csv(out / "tables" / "rq5_speed.csv", index=False)
-        devs = list(dict.fromkeys(s.device))
-        table = pd.DataFrame({"Model": [A.LABELS[m] for m in A.ordered(s.model)]})
-        table["Input"] = [f"{int(s[s.model == m].img_size.iloc[0])} px" for m in A.ordered(s.model)]
-        for d in devs:
-            sub = s[s.device == d].set_index("model")
-            table[f"{d.upper()} ms"] = [f"{sub.loc[m, 'model_ms']:.1f}" for m in A.ordered(s.model)]
-            table[f"{d.upper()} fps"] = [f"{sub.loc[m, 'fps_end_to_end']:.0f}" for m in A.ordered(s.model)]
-        machine = (out / "rq5" / "speed_machine.txt").read_text().splitlines()[0].removeprefix("cpu: ")
-        A.write_latex(table, tex / "rq5_speed.tex",
-                      f"Time per face (model only, batch 1; mean of 100 runs after 20 warm-up runs) and estimated frames per "
-                      f"second, $1000/(t_{{\\mathrm{{detect}}}}+t_{{\\mathrm{{model}}}})$ with face detection "
-                      f"{s.detect_ms.iloc[0]:.1f} ms per 640$\\times$480 frame, on a laptop ({machine}); "
-                      "camera capture, drawing and Grad-CAM are not included.",
-                      "tab:rq5speed")
     external(args)
 
 
@@ -291,27 +185,25 @@ def external(args) -> None:
         if vit is not None:
             table[r"ViT $\to$ neutral"] = ["--" if c == "neutral" else f"{vit.loc[c, 'to_neutral'] * 100:.0f}" for c in emos]
         A.write_latex(table, args.tex / f"rq5_{d}_per_class.tex",
-                      f"Recall (\%) per emotion on {DATASET_NAMES.get(d, d)}, mean of three seeds; last column: "
+                      f"Recall (\\%) per emotion on {DATASET_NAMES.get(d, d)}, mean of three seeds; last column: "
                       "share of images ViT-S/16 predicts as neutral.", f"tab:rq5{d}")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("part", choices=["speed", "robustness", "tables"])
+    parser.add_argument("part", choices=["robustness", "tables"])
     parser.add_argument("--runs", default="runs_paper", type=Path)
     parser.add_argument("--out", default="results", type=Path)
     parser.add_argument("--tex", default="report/tables", type=Path)
     parser.add_argument("--device", default=None)
     parser.add_argument("--models", nargs="+", default=None, choices=TRAINED,
                         help="robustness: evaluate only these models and keep the other rows of robustness.csv")
-    parser.add_argument("--warmup", type=int, default=20)
-    parser.add_argument("--repeats", type=int, default=100)
     parser.add_argument("--fer2013-csv", default="data/fer2013.csv")
     parser.add_argument("--ferplus-csv", default="data/fer2013new.csv")
     parser.add_argument("--cache", default="data/ferplus_majority.npz")
     args = parser.parse_args()
     (args.out / "tables").mkdir(parents=True, exist_ok=True)
-    {"speed": speed, "robustness": robustness, "tables": tables}[args.part](args)
+    {"robustness": robustness, "tables": tables}[args.part](args)
 
 
 if __name__ == "__main__":

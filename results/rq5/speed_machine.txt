@@ -1,2 +1,0 @@
-cpu: Apple M2
-torch: 2.15.0
